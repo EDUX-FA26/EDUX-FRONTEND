@@ -1,5 +1,22 @@
 // English
 const en = {
+  schoolRegistration: {
+    badge: 'EDUX FOR SCHOOLS', navLogin: 'Sign in', alreadyAccount: 'Already have an account?', eyebrow: 'GET STARTED WITH EDUX',
+    title: 'A learning space,', titleAccent: 'built for your school.',
+    intro: 'Choose a plan and start building a connected learning environment for your institution.',
+    stepOne: 'Details', stepTwo: 'Choose a plan', stepThree: 'Confirm',
+    heroNoteTitle: 'One account, multiple schools', heroNote: 'An existing administrator email can be linked to a new school after payment is confirmed.',
+    formEyebrow: 'SCHOOL REGISTRATION', formTitle: 'Create your school workspace', formIntro: 'Enter the details below to get started. You can review the plan before submitting your request.',
+    infoTitle: 'Administrator details', infoDescription: 'Used to set up your school and contact its administrator.',
+    schoolName: 'School name', schoolPlaceholder: 'e.g. FPT University', email: 'Administrator email', emailPlaceholder: 'admin@school.edu', emailHelp: 'We will send a verification link to this address.',
+    plansTitle: 'Choose a plan', plansDescription: 'Prices and limits are provided by the system.', plansLoading: 'Loading available plans…', plansEmpty: 'No public plans are currently available. Please check back later.',
+    monthly: 'Monthly', yearly: 'Yearly', perMonth: '/ month', perYear: '/ year', upTo: 'Up to', students: 'students', selected: 'Selected', moreFeatures: 'more features',
+    summaryTitle: 'Registration summary', summaryPlan: 'Plan', summaryCycle: 'Billing cycle', total: 'Total', noPlan: 'No plan selected',
+    terms: 'I have read and agree to the EDUX Terms of Use and Data Processing Policy.',
+    submit: 'Create registration request', submitting: 'Creating request…', paymentNote: 'No payment is taken at this step.',
+    secureTitle: 'What happens next', secureBody: 'Verify your email, complete payment, then set up administrator access for your school.',
+    errorTerms: 'Please agree to the terms before submitting your request.', errorExisting: 'This email has an unfinished registration request. Please check your existing request.', errorAccount: 'This email already has an EDUX account. Please sign in to continue.', errorPlan: 'This plan is no longer available. Please choose another one.', errorLoad: 'Could not load the available plans. Please reload the page.', errorDefault: 'Could not create the registration request. Please try again.',
+  },
   // Auth
   login: {
     tagline: 'ACCOUNT AUTHENTICATION',

@@ -1,5 +1,22 @@
 // Tiếng Việt
 const vi = {
+  schoolRegistration: {
+    badge: 'EDUX CHO TRƯỜNG HỌC', navLogin: 'Đăng nhập', alreadyAccount: 'Đã có tài khoản?', eyebrow: 'BẮT ĐẦU CÙNG EDUX',
+    title: 'Không gian học tập,', titleAccent: 'dành riêng cho trường bạn.',
+    intro: 'Chọn gói phù hợp và bắt đầu xây dựng môi trường học tập kết nối cho nhà trường.',
+    stepOne: 'Thông tin', stepTwo: 'Chọn gói', stepThree: 'Xác nhận',
+    heroNoteTitle: 'Một tài khoản, nhiều trường', heroNote: 'Email quản trị hiện có có thể được liên kết với trường mới sau khi thanh toán thành công.',
+    formEyebrow: 'ĐĂNG KÝ TRƯỜNG HỌC', formTitle: 'Tạo hệ thống trường mới', formIntro: 'Điền thông tin bên dưới để bắt đầu. Bạn có thể xem lại gói trước khi gửi yêu cầu.',
+    infoTitle: 'Thông tin quản trị', infoDescription: 'Thông tin dùng để thiết lập trường và liên hệ với quản trị viên.',
+    schoolName: 'Tên trường', schoolPlaceholder: 'Ví dụ: Trường Đại học FPT', email: 'Email quản trị', emailPlaceholder: 'admin@truong.edu.vn', emailHelp: 'Chúng tôi sẽ gửi liên kết xác minh đến địa chỉ này.',
+    plansTitle: 'Chọn gói dịch vụ', plansDescription: 'Giá và hạn mức được cập nhật từ hệ thống.', plansLoading: 'Đang tải gói dịch vụ…', plansEmpty: 'Hiện chưa có gói dịch vụ công khai. Vui lòng quay lại sau.',
+    monthly: 'Theo tháng', yearly: 'Theo năm', perMonth: '/ tháng', perYear: '/ năm', upTo: 'Tối đa', students: 'sinh viên', selected: 'Đã chọn', moreFeatures: 'tính năng khác',
+    summaryTitle: 'Tóm tắt đăng ký', summaryPlan: 'Gói dịch vụ', summaryCycle: 'Chu kỳ thanh toán', total: 'Tổng thanh toán', noPlan: 'Chưa chọn gói',
+    terms: 'Tôi đã đọc và đồng ý với Điều khoản sử dụng cùng Chính sách xử lý dữ liệu của EDUX.',
+    submit: 'Tạo yêu cầu đăng ký', submitting: 'Đang tạo yêu cầu…', paymentNote: 'Bạn chưa thanh toán ở bước này.',
+    secureTitle: 'Các bước tiếp theo', secureBody: 'Xác minh email, hoàn tất thanh toán, sau đó thiết lập quyền quản trị cho trường.',
+    errorTerms: 'Bạn cần đồng ý với điều khoản trước khi gửi yêu cầu.', errorExisting: 'Email này đang có một yêu cầu đăng ký chưa hoàn tất. Vui lòng kiểm tra yêu cầu hiện có.', errorAccount: 'Email này đã có tài khoản EDUX. Hãy đăng nhập để tiếp tục.', errorPlan: 'Gói dịch vụ vừa chọn không còn khả dụng. Vui lòng chọn gói khác.', errorLoad: 'Không thể tải các gói dịch vụ. Vui lòng tải lại trang.', errorDefault: 'Không thể tạo yêu cầu đăng ký. Vui lòng thử lại.',
+  },
   // Auth
   login: {
     tagline: 'XÁC THỰC TÀI KHOẢN',
