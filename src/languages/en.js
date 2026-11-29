@@ -1,5 +1,36 @@
 // English
 const en = {
+  schoolSelection: {
+    platform: 'EDUX Learning Platform',
+    workspace: 'School workspace',
+    logout: 'Sign out',
+    badge: 'SCHOOL WORKSPACE',
+    heroTitle: 'Choose your',
+    heroAccent: 'school workspace.',
+    heroDescription: 'One EDUX account can belong to multiple schools. Choose where you would like to study or work.',
+    joinedSchools: 'Schools joined',
+    mySpaces: 'My workspaces',
+    listTitle: 'Your schools',
+    listDescription: 'Choose a school to continue to EDUX.',
+    accessCount: (count) => `Access to ${count} ${count === 1 ? 'school' : 'schools'}`,
+    selectionError: 'Unable to select the school. Please try again.',
+    loadingTitle: 'Checking your schools...',
+    loadingDescription: 'EDUX is checking your access.',
+    loadErrorTitle: 'Unable to load schools',
+    loadErrorDescription: 'Unable to load your schools. Check your connection and try again.',
+    retry: 'Try again',
+    emptyTitle: 'No schools yet',
+    emptyDescription: 'Your account does not have access to any active schools. Please contact your EDUX administrator.',
+    current: 'Currently selected',
+    schoolNumber: (number) => `School ${number}`,
+    roleAtSchool: 'Role at this school',
+    roles: { student: 'Student', lecturer: 'Lecturer', school_admin: 'School administrator', member: 'Member' },
+    switching: 'Switching schools...',
+    continueSchool: 'Continue to school',
+    enterSchool: 'Enter this school',
+    footer: 'One account • Multiple school workspaces',
+  },
+
   // Auth
   login: {
     tagline: 'ACCOUNT AUTHENTICATION',
