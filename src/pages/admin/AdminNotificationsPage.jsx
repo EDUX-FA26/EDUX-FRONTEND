@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom';
 import { broadcastNotification, getSystemNotifications } from '../../services/admin.service';
 import EduxAlert from '../../components/common/EduxAlert';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 /* ───────────── Helpers ───────────── */
 
@@ -17,34 +18,34 @@ const parseKey = (key) => {
 };
 const notifId = (n) => `${n.created_at}|${n.title}`;
 const pad = (n) => String(n).padStart(2, '0');
-const formatTime = (v) => new Date(v).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-const formatFullDate = (d) => `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
-const weekdayOf = (d) => d.toLocaleDateString('vi-VN', { weekday: 'long' });
+const formatTime = (v, lang) => new Date(v).toLocaleTimeString(lang === 'en' ? 'en-US' : 'vi-VN', { hour: '2-digit', minute: '2-digit' });
+const formatFullDate = (d, lang) => d.toLocaleDateString(lang === 'en' ? 'en-US' : 'vi-VN');
+const weekdayOf = (d, lang) => d.toLocaleDateString(lang === 'en' ? 'en-US' : 'vi-VN', { weekday: 'long' });
 
 const daysAgo = (d) => {
   const today = new Date();
   const a = new Date(today.getFullYear(), today.getMonth(), today.getDate());
   return Math.round((a - d) / 86400000);
 };
-const dayLabel = (key) => {
+const dayLabel = (key, lang) => {
   const diff = daysAgo(parseKey(key));
-  if (diff === 0) return 'Hôm nay';
-  if (diff === 1) return 'Hôm qua';
+  if (diff === 0) return lang === 'en' ? 'Today' : 'Hôm nay';
+  if (diff === 1) return lang === 'en' ? 'Yesterday' : 'Hôm qua';
   return `${pad(parseKey(key).getDate())}/${pad(parseKey(key).getMonth() + 1)}`;
 };
-const relativeTime = (v) => {
+const relativeTime = (v, lang) => {
   const sec = Math.max(0, Math.round((Date.now() - new Date(v).getTime()) / 1000));
-  if (sec < 60) return 'Vừa xong';
-  if (sec < 3600) return `${Math.floor(sec / 60)} phút trước`;
-  if (sec < 86400) return `${Math.floor(sec / 3600)} giờ trước`;
-  if (sec < 7 * 86400) return `${Math.floor(sec / 86400)} ngày trước`;
-  return formatFullDate(new Date(v));
+  if (sec < 60) return lang === 'en' ? 'Just now' : 'Vừa xong';
+  if (sec < 3600) return lang === 'en' ? `${Math.floor(sec / 60)} min ago` : `${Math.floor(sec / 60)} phút trước`;
+  if (sec < 86400) return lang === 'en' ? `${Math.floor(sec / 3600)} hr ago` : `${Math.floor(sec / 3600)} giờ trước`;
+  if (sec < 7 * 86400) return lang === 'en' ? `${Math.floor(sec / 86400)} days ago` : `${Math.floor(sec / 86400)} ngày trước`;
+  return formatFullDate(new Date(v), lang);
 };
-const partOfDay = (v) => {
+const partOfDay = (v, lang) => {
   const h = new Date(v).getHours();
-  if (h < 12) return 'Buổi sáng';
-  if (h < 18) return 'Buổi chiều';
-  return 'Buổi tối';
+  if (h < 12) return lang === 'en' ? 'Morning' : 'Buổi sáng';
+  if (h < 18) return lang === 'en' ? 'Afternoon' : 'Buổi chiều';
+  return lang === 'en' ? 'Evening' : 'Buổi tối';
 };
 const isLong = (text) => (text || '').length > 150 || (text || '').split('\n').length > 3;
 
@@ -163,10 +164,12 @@ const STYLES = `
 `;
 
 export default function AdminNotificationsPage() {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.notificationsText[text] || text) : text;
   const [broadcastForm, setBroadcastForm] = useState({ title: '', message: '', target: 'all' });
   const [broadcasting, setBroadcasting] = useState(false);
   const [alertState, setAlertState] = useState(null);
-  
+
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -281,16 +284,16 @@ export default function AdminNotificationsPage() {
       });
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: 'Đã gửi thông báo toàn hệ thống thành công!',
+        title: tr("Thành công!"),
+        message: tr("Đã gửi thông báo toàn hệ thống thành công!"),
       });
       setBroadcastForm({ title: '', message: '', target: 'all' });
       fetchNotifications();
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || 'Lỗi khi gửi thông báo',
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Lỗi khi gửi thông báo"),
       });
     } finally {
       setBroadcasting(false);
@@ -300,14 +303,14 @@ export default function AdminNotificationsPage() {
   return (
     <div className="w-full max-w-[1600px] mx-auto min-w-0 h-[calc(100vh-var(--dashboard-header-height,64px))] overflow-hidden flex flex-col px-4 sm:px-5 lg:px-6 xl:px-8 pt-4 sm:pt-5 pb-4 box-border animate-fade-in">
       <style>{STYLES}</style>
-      
+
       {/* Header trang cố định */}
       <div className="shrink-0 bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-5 py-4 shadow-xs mb-5">
         <h1 className="text-xl font-bold text-slate-900 m-0 tracking-tight">
-          Quản Lý Thông Báo
+          {tr("Quản Lý Thông Báo")}
         </h1>
         <p className="text-sm text-slate-700 font-medium mt-1 m-0">
-          Phát thông báo hệ thống và xem lịch sử các thông báo đã gửi
+          {tr("Phát thông báo hệ thống và xem lịch sử các thông báo đã gửi")}
         </p>
       </div>
 
@@ -333,8 +336,8 @@ export default function AdminNotificationsPage() {
               <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>campaign</span>
             </div>
             <div>
-              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>Thông Báo Mới</h2>
-              <p style={{ fontSize: '0.8125rem', color: 'var(--color-ink-muted)', margin: '2px 0 0' }}>Gửi tin nhắn broadcast đến người dùng</p>
+              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>{tr("Thông Báo Mới")}</h2>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--color-ink-muted)', margin: '2px 0 0' }}>{tr("Gửi tin nhắn broadcast đến người dùng")}</p>
             </div>
           </div>
 
@@ -342,53 +345,53 @@ export default function AdminNotificationsPage() {
             {/* Phần thân form cuộn nội bộ */}
             <div className="flex-1 min-h-0 overflow-y-auto px-5 py-4 space-y-4 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
               <div>
-                <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '8px', display: 'block' }}>Tiêu đề thông báo</label>
-                <input 
-                  required 
-                  value={broadcastForm.title} 
-                  onChange={e => setBroadcastForm({...broadcastForm, title: e.target.value})} 
-                  type="text" 
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', fontSize: '0.9rem' }} 
-                  placeholder="Ví dụ: Lịch bảo trì hệ thống cuối tuần" 
+                <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '8px', display: 'block' }}>{tr("Tiêu đề thông báo")}</label>
+                <input
+                  required
+                  value={broadcastForm.title}
+                  onChange={e => setBroadcastForm({...broadcastForm, title: e.target.value})}
+                  type="text"
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', fontSize: '0.9rem' }}
+                  placeholder={tr("Ví dụ: Lịch bảo trì hệ thống cuối tuần")}
                 />
               </div>
-              
+
               <div>
-                <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '8px', display: 'block' }}>Đối tượng nhận</label>
-                <select 
-                  value={broadcastForm.target} 
-                  onChange={e => setBroadcastForm({...broadcastForm, target: e.target.value})} 
+                <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '8px', display: 'block' }}>{tr("Đối tượng nhận")}</label>
+                <select
+                  value={broadcastForm.target}
+                  onChange={e => setBroadcastForm({...broadcastForm, target: e.target.value})}
                   style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', fontSize: '0.9rem' }}
                 >
-                  <option value="all">Tất cả người dùng</option>
-                  <option value="student">Chỉ Sinh viên</option>
-                  <option value="lecturer">Chỉ Giảng viên</option>
+                  <option value="all">{tr("Tất cả người dùng")}</option>
+                  <option value="student">{tr("Chỉ Sinh viên")}</option>
+                  <option value="lecturer">{tr("Chỉ Giảng viên")}</option>
                 </select>
               </div>
 
               <div>
-                <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '8px', display: 'block' }}>Nội dung chi tiết</label>
-                <textarea 
-                  required 
-                  value={broadcastForm.message} 
-                  onChange={e => setBroadcastForm({...broadcastForm, message: e.target.value})} 
-                  rows="6" 
-                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', fontSize: '0.9rem', resize: 'vertical' }} 
-                  placeholder="Nhập nội dung thông báo..." 
+                <label style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '8px', display: 'block' }}>{tr("Nội dung chi tiết")}</label>
+                <textarea
+                  required
+                  value={broadcastForm.message}
+                  onChange={e => setBroadcastForm({...broadcastForm, message: e.target.value})}
+                  rows="6"
+                  style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', fontSize: '0.9rem', resize: 'vertical' }}
+                  placeholder={tr("Nhập nội dung thông báo...")}
                 />
               </div>
             </div>
-            
+
             {/* Thanh chứa nút gửi thông báo ở đáy cố định */}
             <div className="shrink-0 p-5 pt-3 border-t border-slate-100 flex justify-end bg-slate-50/50" style={{ background: 'var(--color-surface-hover)' }}>
-              <button 
-                type="submit" 
-                disabled={broadcasting} 
-                className="btn btn-primary" 
+              <button
+                type="submit"
+                disabled={broadcasting}
+                className="btn btn-primary"
                 style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 24px', fontSize: '0.9375rem', fontWeight: 600 }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>send</span>
-                {broadcasting ? 'Đang gửi...' : 'Phát Thông Báo'}
+                {broadcasting ? tr("Đang gửi...") : tr("Phát Thông Báo")}
               </button>
             </div>
           </form>
@@ -400,15 +403,15 @@ export default function AdminNotificationsPage() {
           <div className="shrink-0 p-5 pb-3 border-b border-slate-100 flex items-center justify-between">
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <span className="material-symbols-outlined" style={{ color: 'var(--color-primary)', fontSize: '22px' }}>history</span>
-              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>Lịch Sử Đã Gửi</h2>
+              <h2 style={{ fontSize: '1.125rem', fontWeight: 700, margin: 0, color: 'var(--color-ink)' }}>{tr("Lịch Sử Đã Gửi")}</h2>
             </div>
             {!loading && notifications.length > 0 && (
               <span style={{ fontSize: '0.8125rem', color: 'var(--color-ink-muted)', fontWeight: 600 }}>
-                {notifications.length} thông báo
+                {notifications.length} {tr("thông báo")}
               </span>
             )}
           </div>
-          
+
           {/* Danh sách thông báo cuộn dọc độc lập */}
           <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-3 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-slate-300 hover:[&::-webkit-scrollbar-thumb]:bg-slate-400">
             {loading ? (
@@ -422,7 +425,7 @@ export default function AdminNotificationsPage() {
             ) : notifications.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px', color: 'var(--color-ink-muted)' }}>
                 <span className="material-symbols-outlined" style={{ fontSize: '40px', display: 'block', marginBottom: '8px', opacity: 0.4 }}>inbox</span>
-                <p style={{ fontSize: '0.875rem' }}>Chưa có thông báo nào được gửi.</p>
+                <p style={{ fontSize: '0.875rem' }}>{tr("Chưa có thông báo nào được gửi.")}</p>
               </div>
             ) : (
               notifications.map((notif, idx) => {
@@ -435,26 +438,26 @@ export default function AdminNotificationsPage() {
                     type="button"
                     className="nt-hist"
                     style={{ animationDelay: `${Math.min(idx, 8) * 40}ms` }}
-                    title="Xem tất cả thông báo trong ngày"
+                    title={tr("Xem tất cả thông báo trong ngày")}
                     onClick={(e) => openDay(notif, e.currentTarget)}
                   >
                     {d && (
                       <span className="nt-tile-sm" aria-hidden="true">
-                        <b>THG {d.getMonth() + 1}</b>
+                        <b>{tr("THG")} {d.getMonth() + 1}</b>
                         <span>{pad(d.getDate())}</span>
                       </span>
                     )}
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <span style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', marginBottom: '6px' }}>
                         <span style={{ fontSize: '0.9375rem', fontWeight: 800, color: 'var(--color-ink)' }}>{notif.title}</span>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--color-ink-muted)', whiteSpace: 'nowrap' }} title={`${new Date(notif.created_at).toLocaleDateString('vi-VN')} ${new Date(notif.created_at).toLocaleTimeString('vi-VN')}`}>
-                          {relativeTime(notif.created_at)}
+                        <span style={{ fontSize: '0.75rem', color: 'var(--color-ink-muted)', whiteSpace: 'nowrap' }} title={`${new Date(notif.created_at).toLocaleDateString(lang === 'en' ? 'en-US' : 'vi-VN')} ${new Date(notif.created_at).toLocaleTimeString(lang === 'en' ? 'en-US' : 'vi-VN')}`}>
+                          {relativeTime(notif.created_at, lang)}
                         </span>
                       </span>
                       <span style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', fontSize: '0.875rem', color: 'var(--color-ink-soft)', lineHeight: 1.5 }}>
                         {notif.message}
                       </span>
-                      {sameDay > 1 && <span className="nt-more">+{sameDay - 1} thông báo khác trong ngày</span>}
+                      {sameDay > 1 && <span className="nt-more">+{sameDay - 1} {tr("thông báo khác trong ngày")}</span>}
                     </span>
                     <span className="nt-hist-chev" aria-hidden="true"><IconRight size={20} /></span>
                   </button>
@@ -485,30 +488,30 @@ export default function AdminNotificationsPage() {
                 <>
                   <div className="nt-head">
                     <div className="nt-tile" aria-hidden="true">
-                      <b>THG {date.getMonth() + 1}</b>
+                      <b>{tr("THG")} {date.getMonth() + 1}</b>
                       <span>{pad(date.getDate())}</span>
                       <i>{date.getFullYear()}</i>
                     </div>
                     <div className="nt-head-main">
-                      <h2 id="nt-title">{weekdayOf(date)}, {formatFullDate(date)}</h2>
+                      <h2 id="nt-title">{weekdayOf(date, lang)}, {formatFullDate(date, lang)}</h2>
                       <div className="nt-chips">
-                        <span className="nt-chip">{items.length} thông báo</span>
+                        <span className="nt-chip">{items.length} {tr("thông báo")}</span>
                         <span className="nt-chip">
                           <IconClock size={14} />
-                          {items.length > 1 ? `${formatTime(first.created_at)} – ${formatTime(last.created_at)}` : formatTime(first.created_at)}
+                          {items.length > 1 ? `${formatTime(first.created_at, lang)} – ${formatTime(last.created_at, lang)}` : formatTime(first.created_at, lang)}
                         </span>
-                        <span className="nt-chip nt-chip-extra">{dayLabel(open.day)}</span>
+                        <span className="nt-chip nt-chip-extra">{dayLabel(open.day, lang)}</span>
                       </div>
                     </div>
                     <div className="nt-head-actions">
-                      <button type="button" className="nt-icon-btn" aria-label="Đóng" title="Đóng (Esc)" onClick={closeModal}>
+                      <button type="button" className="nt-icon-btn" aria-label={tr("Đóng")} title={tr("Đóng (Esc)")} onClick={closeModal}>
                         <IconClose size={18} />
                       </button>
                       <div className="nt-nav">
-                        <button type="button" className="nt-icon-btn" aria-label="Ngày trước" title="Ngày trước (←)" disabled={dayIndex <= 0} onClick={() => goTo(dayIndex - 1)}>
+                        <button type="button" className="nt-icon-btn" aria-label={tr("Ngày trước")} title={tr("Ngày trước (←)")} disabled={dayIndex <= 0} onClick={() => goTo(dayIndex - 1)}>
                           <IconLeft size={18} />
                         </button>
-                        <button type="button" className="nt-icon-btn" aria-label="Ngày sau" title="Ngày sau (→)" disabled={dayIndex >= daysAsc.length - 1} onClick={() => goTo(dayIndex + 1)}>
+                        <button type="button" className="nt-icon-btn" aria-label={tr("Ngày sau")} title={tr("Ngày sau (→)")} disabled={dayIndex >= daysAsc.length - 1} onClick={() => goTo(dayIndex + 1)}>
                           <IconRight size={18} />
                         </button>
                       </div>
@@ -516,7 +519,7 @@ export default function AdminNotificationsPage() {
                   </div>
 
                   {daysAsc.length > 1 && (
-                    <div className="nt-strip" role="tablist" aria-label="Chọn ngày">
+                    <div className="nt-strip" role="tablist" aria-label={tr("Chọn ngày")}>
                       {daysAsc.map((k, i) => (
                         <button
                           key={k}
@@ -527,7 +530,7 @@ export default function AdminNotificationsPage() {
                           aria-selected={k === open.day}
                           onClick={() => goTo(i)}
                         >
-                          {dayLabel(k)}
+                          {dayLabel(k, lang)}
                           <em>{byDay.get(k).length}</em>
                         </button>
                       ))}
@@ -548,14 +551,14 @@ export default function AdminNotificationsPage() {
                           style={{ animationDelay: `${Math.min(i, 8) * 70}ms` }}
                         >
                           <div className="nt-time">
-                            <strong>{formatTime(n.created_at)}</strong>
-                            <small>{partOfDay(n.created_at)}</small>
+                            <strong>{formatTime(n.created_at, lang)}</strong>
+                            <small>{partOfDay(n.created_at, lang)}</small>
                           </div>
                           <div className="nt-rail"><span className="nt-dot" /></div>
                           <article className="nt-item">
                             <div className="nt-item-top">
                               <div>
-                                {isFocus && <span className="nt-tag">Bạn vừa chọn</span>}
+                                {isFocus && <span className="nt-tag">{tr("Bạn vừa chọn")}</span>}
                                 <h3>{n.title}</h3>
                               </div>
                             </div>
@@ -563,12 +566,12 @@ export default function AdminNotificationsPage() {
                             <div className="nt-item-foot">
                               {long && (
                                 <button type="button" className="nt-link" onClick={() => toggleExpand(id)}>
-                                  {isOpen ? 'Thu gọn' : 'Xem thêm'}
+                                  {isOpen ? tr("Thu gọn") : tr("Xem thêm")}
                                 </button>
                               )}
                               <button type="button" className={`nt-copy${copiedId === id ? ' done' : ''}`} onClick={() => copyNotif(n)}>
                                 {copiedId === id ? <IconCheck size={14} /> : <IconCopy size={14} />}
-                                {copiedId === id ? 'Đã sao chép' : 'Sao chép'}
+                                {copiedId === id ? tr("Đã sao chép") : tr("Sao chép")}
                               </button>
                             </div>
                           </article>
@@ -578,8 +581,8 @@ export default function AdminNotificationsPage() {
                   </div>
 
                   <div className="nt-foot">
-                    <span>Ngày {dayIndex + 1}/{daysAsc.length} có thông báo</span>
-                    <span className="nt-hint"><kbd>←</kbd> <kbd>→</kbd> chuyển ngày · <kbd>Esc</kbd> đóng</span>
+                    <span>{tr("Ngày")} {dayIndex + 1}/{daysAsc.length} {tr("có thông báo")}</span>
+                    <span className="nt-hint"><kbd>←</kbd> <kbd>→</kbd> {tr("chuyển ngày ·")} <kbd>Esc</kbd> {tr("đóng")}</span>
                   </div>
                 </>
               );

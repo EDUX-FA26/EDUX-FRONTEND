@@ -1,11 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import TopicService from '../../services/topic.service';
 import '../../pages/module-pages.css';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 const parseApiError = (error, fallback) =>
   error.response?.data?.message || error.message || fallback;
 
 export default function TopicRepositoryModal({ subject, onClose }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.topicsText[text] || text) : text;
   const [activeTab, setActiveTab] = useState('canonical'); // 'canonical' | 'proposals'
   const [topics, setTopics] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -76,12 +79,12 @@ export default function TopicRepositoryModal({ subject, onClose }) {
         setTotal(0);
       }
     } catch (err) {
-      setError(parseApiError(err, 'Không thể tải danh mục Topic. Vui lòng thử lại.'));
+      setError(parseApiError(err, tr("Không thể tải danh mục Topic. Vui lòng thử lại.")));
       setTopics([]);
     } finally {
       setLoading(false);
     }
-  }, [subject?.id, activeTab, statusFilter, search, page]);
+  }, [subject?.id, activeTab, statusFilter, search, page, lang]);
 
   useEffect(() => {
     loadTopics();
@@ -117,10 +120,10 @@ export default function TopicRepositoryModal({ subject, onClose }) {
         description: payload.description?.trim() || '',
       });
       setCreateModalOpen(false);
-      setActionSuccess('Đã tạo Canonical Topic chuẩn thành công.');
+      setActionSuccess(tr("Đã tạo Canonical Topic chuẩn thành công."));
       await loadTopics();
     } catch (err) {
-      setModalError(parseApiError(err, 'Không thể tạo Topic.'));
+      setModalError(parseApiError(err, tr("Không thể tạo Topic.")));
     } finally {
       setFormSubmitting(false);
     }
@@ -137,10 +140,10 @@ export default function TopicRepositoryModal({ subject, onClose }) {
         description: payload.description?.trim() || '',
       });
       setEditTopic(null);
-      setActionSuccess('Đã cập nhật Topic thành công.');
+      setActionSuccess(tr("Đã cập nhật Topic thành công."));
       await loadTopics();
     } catch (err) {
-      setModalError(parseApiError(err, 'Không thể cập nhật Topic.'));
+      setModalError(parseApiError(err, tr("Không thể cập nhật Topic.")));
     } finally {
       setFormSubmitting(false);
     }
@@ -158,10 +161,10 @@ export default function TopicRepositoryModal({ subject, onClose }) {
         reviewNote: payload.reviewNote?.trim() || '',
       });
       setLegacyTopic(null);
-      setActionSuccess('Đã thẩm định và xác nhận Topic legacy thành công.');
+      setActionSuccess(tr("Đã thẩm định và xác nhận Topic legacy thành công."));
       await loadTopics();
     } catch (err) {
-      setModalError(parseApiError(err, 'Không thể xác nhận Topic legacy.'));
+      setModalError(parseApiError(err, tr("Không thể xác nhận Topic legacy.")));
     } finally {
       setFormSubmitting(false);
     }
@@ -175,11 +178,11 @@ export default function TopicRepositoryModal({ subject, onClose }) {
       await TopicService.reviewProposal(proposalTopic.id, payload);
       setProposalTopic(null);
       setActionSuccess(
-        payload.status === 'approved' ? 'Đã phê duyệt đề xuất Topic thành công.' : 'Đã từ chối đề xuất Topic.'
+        payload.status === 'approved' ? tr("Đã phê duyệt đề xuất Topic thành công.") : tr("Đã từ chối đề xuất Topic.")
       );
       await loadTopics();
     } catch (err) {
-      setModalError(parseApiError(err, 'Không thể xử lý đề xuất Topic.'));
+      setModalError(parseApiError(err, tr("Không thể xử lý đề xuất Topic.")));
     } finally {
       setFormSubmitting(false);
     }
@@ -195,11 +198,11 @@ export default function TopicRepositoryModal({ subject, onClose }) {
       await TopicService.toggleTopicStatus(toggleTopic.id, nextActive);
       setToggleTopic(null);
       setActionSuccess(
-        nextActive ? 'Đã kích hoạt lại Topic.' : 'Đã ngừng sử dụng Topic (vẫn bảo toàn lịch sử).'
+        nextActive ? tr("Đã kích hoạt lại Topic.") : tr("Đã ngừng sử dụng Topic (vẫn bảo toàn lịch sử).")
       );
       await loadTopics();
     } catch (err) {
-      setModalError(parseApiError(err, 'Không thể thay đổi trạng thái Topic.'));
+      setModalError(parseApiError(err, tr("Không thể thay đổi trạng thái Topic.")));
     } finally {
       setFormSubmitting(false);
     }
@@ -236,14 +239,14 @@ export default function TopicRepositoryModal({ subject, onClose }) {
               {subject?.name}
             </h2>
             <p className="module-page__subtitle" style={{ margin: '4px 0 0', fontSize: '0.84rem' }}>
-              Mô hình phẳng <strong>School → Subject → Topic</strong> (không qua Chapter). Mọi Flashcard, bài tập và lộ trình AI Study Plan liên kết trực tiếp với UUID của Topic chuẩn.
+              {tr("Mô hình phẳng")} <strong>{lang === 'en' ? 'School → Subject → Topic' : 'Trường → Môn học → Chủ đề'}</strong> {tr("(không qua Chapter). Mọi Flashcard, bài tập và lộ trình AI Study Plan liên kết trực tiếp với UUID của Topic chuẩn.")}
             </p>
           </div>
           <button
             className="module-icon-button"
             type="button"
             onClick={onClose}
-            aria-label="Đóng kho Topic"
+            aria-label={tr("Đóng kho Topic")}
           >
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
@@ -266,7 +269,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
               onClick={loadTopics}
               style={{ marginLeft: 'auto', padding: '4px 8px', fontSize: '0.78rem' }}
             >
-              Thử lại
+              {tr("Thử lại")}
             </button>
           </div>
         )}
@@ -274,11 +277,11 @@ export default function TopicRepositoryModal({ subject, onClose }) {
         {/* Statistics Summary */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginTop: 14 }}>
           <div className="card" style={{ padding: '12px 14px', background: 'var(--color-surface-muted)' }}>
-            <div className="module-secondary-text" style={{ fontSize: '0.78rem' }}>Topic chuẩn đã duyệt</div>
+            <div className="module-secondary-text" style={{ fontSize: '0.78rem' }}>{tr("Topic chuẩn đã duyệt")}</div>
             <div className="module-primary-text" style={{ fontSize: '1.25rem', marginTop: 2, color: '#059669', fontWeight: 700 }}>
               {confirmedCount}
             </div>
-            <div className="module-secondary-text" style={{ fontSize: '0.72rem' }}>Sẵn sàng cho Flashcard mới</div>
+            <div className="module-secondary-text" style={{ fontSize: '0.72rem' }}>{tr("Sẵn sàng cho Flashcard mới")}</div>
           </div>
 
           <div
@@ -290,28 +293,28 @@ export default function TopicRepositoryModal({ subject, onClose }) {
             }}
           >
             <div className="module-secondary-text" style={{ fontSize: '0.78rem', color: legacyCount > 0 ? '#b45309' : undefined }}>
-              Legacy cần rà soát
+              {tr("Legacy cần rà soát")}
             </div>
             <div className="module-primary-text" style={{ fontSize: '1.25rem', marginTop: 2, color: '#d97706', fontWeight: 700 }}>
               {legacyCount}
             </div>
-            <div className="module-secondary-text" style={{ fontSize: '0.72rem' }}>Dữ liệu cũ cần thẩm định</div>
+            <div className="module-secondary-text" style={{ fontSize: '0.72rem' }}>{tr("Dữ liệu cũ cần thẩm định")}</div>
           </div>
 
           <div className="card" style={{ padding: '12px 14px', background: 'var(--color-surface-muted)' }}>
-            <div className="module-secondary-text" style={{ fontSize: '0.78rem' }}>Đề xuất chờ duyệt</div>
+            <div className="module-secondary-text" style={{ fontSize: '0.78rem' }}>{tr("Đề xuất chờ duyệt")}</div>
             <div className="module-primary-text" style={{ fontSize: '1.25rem', marginTop: 2, color: '#2563eb', fontWeight: 700 }}>
               {pendingCount}
             </div>
-            <div className="module-secondary-text" style={{ fontSize: '0.72rem' }}>Từ Giảng viên bộ môn</div>
+            <div className="module-secondary-text" style={{ fontSize: '0.72rem' }}>{tr("Từ Giảng viên bộ môn")}</div>
           </div>
 
           <div className="card" style={{ padding: '12px 14px', background: 'var(--color-surface-muted)' }}>
-            <div className="module-secondary-text" style={{ fontSize: '0.78rem' }}>Ngừng hoạt động</div>
+            <div className="module-secondary-text" style={{ fontSize: '0.78rem' }}>{tr("Ngừng hoạt động")}</div>
             <div className="module-primary-text" style={{ fontSize: '1.25rem', marginTop: 2, color: '#6b7280', fontWeight: 700 }}>
               {inactiveCount}
             </div>
-            <div className="module-secondary-text" style={{ fontSize: '0.72rem' }}>Bảo lưu lịch sử sinh viên</div>
+            <div className="module-secondary-text" style={{ fontSize: '0.72rem' }}>{tr("Bảo lưu lịch sử sinh viên")}</div>
           </div>
         </div>
 
@@ -328,7 +331,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
             }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>category</span>
-            Kho Topic môn học
+            {tr("Kho Topic môn học")}
           </button>
           <button
             type="button"
@@ -341,7 +344,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
             }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>rate_review</span>
-            Đề xuất từ Giảng viên
+            {tr("Đề xuất từ Giảng viên")}
             {pendingCount > 0 && (
               <span
                 style={{
@@ -367,7 +370,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
               <span className="material-symbols-outlined" aria-hidden="true">search</span>
               <input
                 className="module-input"
-                placeholder="Tìm theo tên, mã hoặc alias..."
+                placeholder={tr("Tìm theo tên, mã hoặc alias...")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -383,10 +386,10 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                 }}
                 style={{ width: 'auto', minWidth: 170 }}
               >
-                <option value="all">Tất cả trạng thái</option>
-                <option value="confirmed">Đã xác nhận chuẩn</option>
-                <option value="legacy">Legacy cần rà soát ({legacyCount})</option>
-                <option value="inactive">Đã ngừng sử dụng</option>
+                <option value="all">{tr("Tất cả trạng thái")}</option>
+                <option value="confirmed">{tr("Đã xác nhận chuẩn")}</option>
+                <option value="legacy">{tr("Legacy cần rà soát (")}{legacyCount})</option>
+                <option value="inactive">{tr("Đã ngừng sử dụng")}</option>
               </select>
             ) : (
               <select
@@ -398,9 +401,9 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                 }}
                 style={{ width: 'auto', minWidth: 170 }}
               >
-                <option value="pending_approval">Chờ duyệt</option>
-                <option value="rejected">Bị từ chối</option>
-                <option value="all">Tất cả đề xuất</option>
+                <option value="pending_approval">{tr("Chờ duyệt")}</option>
+                <option value="rejected">{tr("Bị từ chối")}</option>
+                <option value="all">{tr("Tất cả đề xuất")}</option>
               </select>
             )}
           </div>
@@ -429,7 +432,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
               style={{ fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 6 }}
             >
               <span className="material-symbols-outlined" style={{ fontSize: 18 }}>add</span>
-              Thêm Topic chuẩn
+              {tr("Thêm Topic chuẩn")}
             </button>
           </div>
         </div>
@@ -441,18 +444,18 @@ export default function TopicRepositoryModal({ subject, onClose }) {
               <div className="module-state__icon">
                 <span className="material-symbols-outlined">progress_activity</span>
               </div>
-              <h3 style={{ margin: '8px 0 0' }}>Đang tải danh mục Topic...</h3>
+              <h3 style={{ margin: '8px 0 0' }}>{tr("Đang tải danh mục Topic...")}</h3>
             </div>
           ) : topics.length === 0 ? (
             <div className="module-state" style={{ padding: '36px 0' }}>
               <div className="module-state__icon">
                 <span className="material-symbols-outlined">folder_open</span>
               </div>
-              <h3 style={{ margin: '8px 0 0' }}>Chưa có Topic phù hợp</h3>
+              <h3 style={{ margin: '8px 0 0' }}>{tr("Chưa có Topic phù hợp")}</h3>
               <p className="module-secondary-text">
                 {activeTab === 'proposals'
-                  ? 'Hiện không có đề xuất nào từ giảng viên cần xử lý.'
-                  : 'Hãy bấm "Thêm Topic chuẩn" để tạo chủ đề học thuật đầu tiên cho môn này.'}
+                  ? tr("Hiện không có đề xuất nào từ giảng viên cần xử lý.")
+                  : tr("Hãy bấm \"Thêm Topic chuẩn\" để tạo chủ đề học thuật đầu tiên cho môn này.")}
               </p>
             </div>
           ) : (
@@ -460,12 +463,12 @@ export default function TopicRepositoryModal({ subject, onClose }) {
               <table className="module-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 110 }}>Mã Topic</th>
-                    <th>Tên Topic & Mô tả</th>
+                    <th style={{ width: 110 }}>{tr("Mã Topic")}</th>
+                    <th>{tr("Tên Topic & Mô tả")}</th>
                     <th style={{ width: 110 }}>Alias</th>
                     <th style={{ width: 110 }}>Flashcards</th>
-                    <th style={{ width: 140 }}>Trạng thái</th>
-                    <th style={{ width: 140, textAlign: 'right' }}>Thao tác</th>
+                    <th style={{ width: 140 }}>{tr("Trạng thái")}</th>
+                    <th style={{ width: 140, textAlign: 'right' }}>{tr("Thao tác")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -483,7 +486,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                             <span className="module-code">{t.code}</span>
                           ) : (
                             <span className="module-secondary-text" style={{ fontStyle: 'italic', fontSize: '0.78rem' }}>
-                              (Chưa có mã)
+                              {tr("(Chưa có mã)")}
                             </span>
                           )}
                         </td>
@@ -520,7 +523,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                                 display: 'inline-block',
                               }}
                             >
-                              Ghi chú: {t.review_note}
+                              {tr("Ghi chú:")} {t.review_note}
                             </div>
                           )}
                         </td>
@@ -534,7 +537,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                               setModalError('');
                               setAliasTopic(t);
                             }}
-                            title="Quản lý từ đồng nghĩa / Alias"
+                            title={tr("Quản lý từ đồng nghĩa / Alias")}
                             style={{ cursor: 'pointer', background: 'var(--color-surface-muted)', border: '1px solid var(--color-border)' }}
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: 13, marginRight: 2 }}>tag</span>
@@ -546,39 +549,39 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                         <td>
                           <span
                             className="module-badge"
-                            title={`${t.flashcard_count ?? 0} flashcards đang gắn topic này`}
+                            title={(lang === 'en' ? `${t.flashcard_count ?? 0} flashcards linked to this topic` : `${t.flashcard_count ?? 0} flashcards đang gắn topic này`)}
                             style={{ background: Number(t.flashcard_count) > 0 ? 'rgba(37, 99, 235, 0.1)' : undefined }}
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: 13, marginRight: 2 }}>style</span>
-                            {t.flashcard_count ?? 0} thẻ
+                            {t.flashcard_count ?? 0} {tr("thẻ")}
                           </span>
                         </td>
 
                         {/* Status Badge */}
                         <td>
                           {t.is_active === false ? (
-                            <span className="module-badge module-badge--muted">Ngừng HĐ</span>
+                            <span className="module-badge module-badge--muted">{tr("Ngừng HĐ")}</span>
                           ) : isLegacy ? (
                             <span
                               className="module-badge"
                               style={{ background: 'rgba(245, 158, 11, 0.15)', color: '#b45309', border: '1px solid #f59e0b' }}
-                              title="Topic cũ từ hệ thống trước, chưa được School Admin xác nhận học thuật"
+                              title={tr("Topic cũ từ hệ thống trước, chưa được School Admin xác nhận học thuật")}
                             >
                               <span className="material-symbols-outlined" style={{ fontSize: 13, marginRight: 2 }}>warning</span>
-                              Legacy cần duyệt
+                              {tr("Legacy cần duyệt")}
                             </span>
                           ) : isConfirmed ? (
-                            <span className="module-badge module-badge--success" title="Đã được School Admin xác nhận chuẩn">
+                            <span className="module-badge module-badge--success" title={tr("Đã được School Admin xác nhận chuẩn")}>
                               <span className="material-symbols-outlined" style={{ fontSize: 13, marginRight: 2 }}>verified</span>
-                              Đã xác nhận
+                              {tr("Đã xác nhận")}
                             </span>
                           ) : isPending ? (
                             <span className="module-badge" style={{ background: 'rgba(59, 130, 246, 0.15)', color: '#1d4ed8' }}>
-                              Chờ duyệt
+                              {tr("Chờ duyệt")}
                             </span>
                           ) : isRejected ? (
                             <span className="module-badge" style={{ background: 'rgba(239, 68, 68, 0.15)', color: '#b91c1c' }}>
-                              Từ chối
+                              {tr("Từ chối")}
                             </span>
                           ) : null}
                         </td>
@@ -595,7 +598,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                                   setModalError('');
                                   setLegacyTopic(t);
                                 }}
-                                title="Thẩm định & Xác nhận Topic legacy này"
+                                title={tr("Thẩm định & Xác nhận Topic legacy này")}
                                 style={{ color: '#d97706' }}
                               >
                                 <span className="material-symbols-outlined">rule</span>
@@ -611,7 +614,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                                   setModalError('');
                                   setProposalTopic(t);
                                 }}
-                                title="Phê duyệt hoặc từ chối đề xuất"
+                                title={tr("Phê duyệt hoặc từ chối đề xuất")}
                                 style={{ color: '#2563eb' }}
                               >
                                 <span className="material-symbols-outlined">fact_check</span>
@@ -626,7 +629,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                                 setModalError('');
                                 setEditTopic(t);
                               }}
-                              title="Chỉnh sửa Topic"
+                              title={tr("Chỉnh sửa Topic")}
                             >
                               <span className="material-symbols-outlined">edit</span>
                             </button>
@@ -639,7 +642,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                                 setModalError('');
                                 setAliasTopic(t);
                               }}
-                              title="Quản lý Alias"
+                              title={tr("Quản lý Alias")}
                             >
                               <span className="material-symbols-outlined">label</span>
                             </button>
@@ -652,7 +655,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
                                 setModalError('');
                                 setToggleTopic(t);
                               }}
-                              title={t.is_active !== false ? 'Ngừng sử dụng Topic' : 'Kích hoạt lại Topic'}
+                              title={t.is_active !== false ? tr("Ngừng sử dụng Topic") : tr("Kích hoạt lại Topic")}
                             >
                               <span className="material-symbols-outlined">
                                 {t.is_active !== false ? 'block' : 'restart_alt'}
@@ -672,7 +675,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
         {/* Modal: Tạo Topic chuẩn */}
         {createModalOpen && (
           <TopicFormModal
-            title="Thêm Canonical Topic chuẩn mới"
+            title={tr("Thêm Canonical Topic chuẩn mới")}
             initialData={{ code: '', name: '', description: '' }}
             saving={formSubmitting}
             error={modalError}
@@ -684,7 +687,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
         {/* Modal: Chỉnh sửa Topic */}
         {editTopic && (
           <TopicFormModal
-            title="Chỉnh sửa Canonical Topic"
+            title={tr("Chỉnh sửa Canonical Topic")}
             initialData={{
               code: editTopic.code || '',
               name: editTopic.name || '',
@@ -748,7 +751,7 @@ export default function TopicRepositoryModal({ subject, onClose }) {
             onClose={() => setImportModalOpen(false)}
             onSuccess={(msg) => {
               setImportModalOpen(false);
-              setActionSuccess(msg || 'Import Topic từ Excel thành công!');
+              setActionSuccess(msg || tr("Import Topic từ Excel thành công!"));
               loadTopics();
             }}
           />
@@ -762,6 +765,8 @@ export default function TopicRepositoryModal({ subject, onClose }) {
 // Sub-Modal: Form Tạo / Sửa Topic chuẩn
 // ─────────────────────────────────────────────
 function TopicFormModal({ title, initialData, saving, error, onClose, onSubmit }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.topicsText[text] || text) : text;
   const [form, setForm] = useState(initialData);
 
   const handleSubmit = (e) => {
@@ -781,7 +786,7 @@ function TopicFormModal({ title, initialData, saving, error, onClose, onSubmit }
         <form onSubmit={handleSubmit}>
           <div className="module-form-grid" style={{ marginTop: 12 }}>
             <div className="module-field">
-              <label htmlFor="t-code">Mã Topic (Code)</label>
+              <label htmlFor="t-code">{tr("Mã Topic (Code)")}</label>
               <input
                 id="t-code"
                 className="module-input"
@@ -791,15 +796,15 @@ function TopicFormModal({ title, initialData, saving, error, onClose, onSubmit }
                 maxLength={80}
               />
               <span className="module-secondary-text" style={{ fontSize: '0.72rem' }}>
-                Mã định danh duy nhất trong môn học (không bắt buộc, chữ in hoa).
+                {tr("Mã định danh duy nhất trong môn học (không bắt buộc, chữ in hoa).")}
               </span>
             </div>
             <div className="module-field module-field--full">
-              <label htmlFor="t-name">Tên Topic *</label>
+              <label htmlFor="t-name">{tr("Tên Topic *")}</label>
               <input
                 id="t-name"
                 className="module-input"
-                placeholder="VD: Con trỏ và Quản lý bộ nhớ"
+                placeholder={tr("VD: Con trỏ và Quản lý bộ nhớ")}
                 value={form.name}
                 onChange={(e) => setForm((curr) => ({ ...curr, name: e.target.value }))}
                 maxLength={255}
@@ -808,11 +813,11 @@ function TopicFormModal({ title, initialData, saving, error, onClose, onSubmit }
               />
             </div>
             <div className="module-field module-field--full">
-              <label htmlFor="t-desc">Mô tả học thuật & Ranh giới kiến thức</label>
+              <label htmlFor="t-desc">{tr("Mô tả học thuật & Ranh giới kiến thức")}</label>
               <textarea
                 id="t-desc"
                 className="module-textarea"
-                placeholder="Mô tả phạm vi kiến thức của Topic để hệ thống gợi ý và phân loại chính xác..."
+                placeholder={tr("Mô tả phạm vi kiến thức của Topic để hệ thống gợi ý và phân loại chính xác...")}
                 value={form.description}
                 onChange={(e) => setForm((curr) => ({ ...curr, description: e.target.value }))}
                 maxLength={4000}
@@ -830,10 +835,10 @@ function TopicFormModal({ title, initialData, saving, error, onClose, onSubmit }
 
           <div className="module-modal__actions" style={{ marginTop: 16 }}>
             <button className="btn btn-secondary" type="button" onClick={onClose} disabled={saving}>
-              Hủy
+              {tr("Hủy")}
             </button>
             <button className="btn btn-primary" type="submit" disabled={saving || !form.name.trim()}>
-              {saving ? 'Đang lưu...' : 'Lưu Topic'}
+              {saving ? tr("Đang lưu...") : tr("Lưu Topic")}
             </button>
           </div>
         </form>
@@ -846,6 +851,8 @@ function TopicFormModal({ title, initialData, saving, error, onClose, onSubmit }
 // Sub-Modal: Xác nhận Topic legacy (32 records baseline)
 // ─────────────────────────────────────────────
 function ConfirmLegacyModal({ topic, saving, error, onClose, onSubmit }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.topicsText[text] || text) : text;
   const [code, setCode] = useState(topic.code || '');
   const [name, setName] = useState(topic.name || '');
   const [description, setDescription] = useState(topic.description || '');
@@ -862,7 +869,7 @@ function ConfirmLegacyModal({ topic, saving, error, onClose, onSubmit }) {
         <div className="module-modal__header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="material-symbols-outlined" style={{ color: '#d97706', fontSize: 24 }}>rule</span>
-            <h3 style={{ margin: 0 }}>Thẩm định & Xác nhận Topic Legacy</h3>
+            <h3 style={{ margin: 0 }}>{tr("Thẩm định & Xác nhận Topic Legacy")}</h3>
           </div>
           <button className="module-icon-button" type="button" onClick={onClose}>
             <span className="material-symbols-outlined">close</span>
@@ -870,13 +877,13 @@ function ConfirmLegacyModal({ topic, saving, error, onClose, onSubmit }) {
         </div>
 
         <div style={{ padding: 12, borderRadius: 8, background: 'rgba(245, 158, 11, 0.1)', border: '1px solid #f59e0b', marginTop: 12, fontSize: '0.82rem', color: '#92400e' }}>
-          <strong>Lưu ý quan trọng:</strong> Topic này thuộc 32 Topic lịch sử mang cờ <code>review_required = true</code>. Thao tác xác nhận sẽ <strong>giữ nguyên UUID</strong> và bảo toàn toàn bộ Flashcards/lịch sử sinh viên liên kết, đồng thời đưa Topic vào danh mục chính thức cho các câu hỏi mới.
+          <strong>{tr("Lưu ý quan trọng:")}</strong> {tr("Topic này thuộc 32 Topic lịch sử mang cờ")} <code>review_required = true</code>{lang === 'en' ? '. Confirmation will' : '. Thao tác xác nhận sẽ'} <strong>{tr("giữ nguyên UUID")}</strong> {tr("và bảo toàn toàn bộ Flashcards/lịch sử sinh viên liên kết, đồng thời đưa Topic vào danh mục chính thức cho các câu hỏi mới.")}
         </div>
 
         <form onSubmit={handleSubmit} style={{ marginTop: 14 }}>
           <div className="module-form-grid">
             <div className="module-field">
-              <label htmlFor="leg-code">Gán Mã Topic chuẩn (Code)</label>
+              <label htmlFor="leg-code">{tr("Gán Mã Topic chuẩn (Code)")}</label>
               <input
                 id="leg-code"
                 className="module-input"
@@ -887,7 +894,7 @@ function ConfirmLegacyModal({ topic, saving, error, onClose, onSubmit }) {
               />
             </div>
             <div className="module-field module-field--full">
-              <label htmlFor="leg-name">Tên Topic chuẩn hóa *</label>
+              <label htmlFor="leg-name">{tr("Tên Topic chuẩn hóa *")}</label>
               <input
                 id="leg-name"
                 className="module-input"
@@ -898,7 +905,7 @@ function ConfirmLegacyModal({ topic, saving, error, onClose, onSubmit }) {
               />
             </div>
             <div className="module-field module-field--full">
-              <label htmlFor="leg-desc">Mô tả học thuật</label>
+              <label htmlFor="leg-desc">{tr("Mô tả học thuật")}</label>
               <textarea
                 id="leg-desc"
                 className="module-textarea"
@@ -909,11 +916,11 @@ function ConfirmLegacyModal({ topic, saving, error, onClose, onSubmit }) {
               />
             </div>
             <div className="module-field module-field--full">
-              <label htmlFor="leg-note">Ghi chú thẩm định của School Admin</label>
+              <label htmlFor="leg-note">{tr("Ghi chú thẩm định của School Admin")}</label>
               <input
                 id="leg-note"
                 className="module-input"
-                placeholder="VD: Đã rà soát khớp đề cương môn học học kỳ FA26"
+                placeholder={tr("VD: Đã rà soát khớp đề cương môn học học kỳ FA26")}
                 value={reviewNote}
                 onChange={(e) => setReviewNote(e.target.value)}
                 maxLength={2000}
@@ -930,10 +937,10 @@ function ConfirmLegacyModal({ topic, saving, error, onClose, onSubmit }) {
 
           <div className="module-modal__actions" style={{ marginTop: 16 }}>
             <button className="btn btn-secondary" type="button" onClick={onClose} disabled={saving}>
-              Hủy
+              {tr("Hủy")}
             </button>
             <button className="btn btn-primary" type="submit" disabled={saving || !name.trim()}>
-              {saving ? 'Đang xác nhận...' : 'Xác nhận đạt chuẩn'}
+              {saving ? tr("Đang xác nhận...") : tr("Xác nhận đạt chuẩn")}
             </button>
           </div>
         </form>
@@ -946,6 +953,8 @@ function ConfirmLegacyModal({ topic, saving, error, onClose, onSubmit }) {
 // Sub-Modal: Duyệt đề xuất từ Giảng viên
 // ─────────────────────────────────────────────
 function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.topicsText[text] || text) : text;
   const parsedCodeMatch =
     !proposal.code && proposal.description
       ? proposal.description.match(/^\[Mã gợi ý:\s*([^\]]+)\]\s*([\s\S]*)$/)
@@ -965,11 +974,11 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
   const handleApprove = (e) => {
     if (e) e.preventDefault();
     if (!name.trim()) {
-      setLocalError('Tên Topic không được để trống khi phê duyệt');
+      setLocalError(tr("Tên Topic không được để trống khi phê duyệt"));
       return;
     }
     if (!code.trim()) {
-      setLocalError('Mã Topic chính thức (Code) là bắt buộc khi phê duyệt Topic chuẩn');
+      setLocalError(tr("Mã Topic chính thức (Code) là bắt buộc khi phê duyệt Topic chuẩn"));
       return;
     }
     setLocalError('');
@@ -984,7 +993,7 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
 
   const handleReject = () => {
     if (!note.trim()) {
-      setLocalError('Vui lòng nhập lý do / ghi chú phản hồi khi từ chối đề xuất');
+      setLocalError(tr("Vui lòng nhập lý do / ghi chú phản hồi khi từ chối đề xuất"));
       return;
     }
     setLocalError('');
@@ -1006,7 +1015,7 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
             <span className="material-symbols-outlined" style={{ color: '#2563eb', fontSize: 24 }}>
               fact_check
             </span>
-            <h3 style={{ margin: 0 }}>Phê duyệt Đề xuất Topic</h3>
+            <h3 style={{ margin: 0 }}>{tr("Phê duyệt Đề xuất Topic")}</h3>
           </div>
           <button className="module-icon-button" type="button" onClick={onClose}>
             <span className="material-symbols-outlined">close</span>
@@ -1026,7 +1035,7 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
             <div>
               <div className="module-secondary-text" style={{ fontSize: '0.75rem' }}>
-                Đề xuất ban đầu từ Giảng viên:
+                {tr("Đề xuất ban đầu từ Giảng viên:")}
               </div>
               <div className="module-primary-text" style={{ fontWeight: 700, fontSize: '1rem', marginTop: 2 }}>
                 {proposal.name}
@@ -1034,13 +1043,13 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
             </div>
             {initialCode && (
               <span className="module-code" style={{ fontSize: '0.8rem' }}>
-                Gợi ý: {initialCode}
+                {tr("Gợi ý:")} {initialCode}
               </span>
             )}
           </div>
           {proposal.review_note && (
             <div style={{ marginTop: 6, fontSize: '0.8rem', color: '#4b5563' }}>
-              <strong>Lý do từ Giảng viên:</strong> {proposal.review_note}
+              <strong>{tr("Lý do từ Giảng viên:")}</strong> {proposal.review_note}
             </div>
           )}
         </div>
@@ -1048,7 +1057,7 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
         <form onSubmit={handleApprove} style={{ marginTop: 14 }}>
           <div className="module-form-grid">
             <div className="module-field">
-              <label htmlFor="rev-code">Mã Topic chính thức (Code) *</label>
+              <label htmlFor="rev-code">{tr("Mã Topic chính thức (Code) *")}</label>
               <input
                 id="rev-code"
                 className="module-input"
@@ -1059,12 +1068,12 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
                 required
               />
               <span className="module-field-hint" style={{ fontSize: '0.72rem', color: '#6b7280', marginTop: 4 }}>
-                Bắt buộc khi phê duyệt Topic chuẩn. Admin có thể chỉnh sửa trước khi duyệt.
+                {tr("Bắt buộc khi phê duyệt Topic chuẩn. Admin có thể chỉnh sửa trước khi duyệt.")}
               </span>
             </div>
 
             <div className="module-field module-field--full">
-              <label htmlFor="rev-name">Tên Topic chính thức *</label>
+              <label htmlFor="rev-name">{tr("Tên Topic chính thức *")}</label>
               <input
                 id="rev-name"
                 className="module-input"
@@ -1076,11 +1085,11 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
             </div>
 
             <div className="module-field module-field--full">
-              <label htmlFor="rev-desc">Mô tả học thuật</label>
+              <label htmlFor="rev-desc">{tr("Mô tả học thuật")}</label>
               <textarea
                 id="rev-desc"
                 className="module-textarea"
-                placeholder="Mô tả nội dung học thuật cho Topic này..."
+                placeholder={tr("Mô tả nội dung học thuật cho Topic này...")}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 maxLength={4000}
@@ -1089,11 +1098,11 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
             </div>
 
             <div className="module-field module-field--full">
-              <label htmlFor="rev-note">Ghi chú phản hồi của School Admin</label>
+              <label htmlFor="rev-note">{tr("Ghi chú phản hồi của School Admin")}</label>
               <textarea
                 id="rev-note"
                 className="module-textarea"
-                placeholder="Ghi chú phản hồi cho giảng viên (bắt buộc nếu từ chối đề xuất)..."
+                placeholder={tr("Ghi chú phản hồi cho giảng viên (bắt buộc nếu từ chối đề xuất)...")}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 maxLength={2000}
@@ -1111,7 +1120,7 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
 
           <div className="module-modal__actions" style={{ marginTop: 16 }}>
             <button className="btn btn-secondary" type="button" onClick={onClose} disabled={saving}>
-              Đóng
+              {tr("Đóng")}
             </button>
             <button
               className="btn btn-secondary"
@@ -1120,10 +1129,10 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
               onClick={handleReject}
               style={{ color: '#b91c1c', borderColor: '#fca5a5' }}
             >
-              Từ chối đề xuất
+              {tr("Từ chối đề xuất")}
             </button>
             <button className="btn btn-primary" type="submit" disabled={saving || !name.trim() || !code.trim()}>
-              {saving ? 'Đang duyệt...' : 'Phê duyệt làm Topic chuẩn'}
+              {saving ? tr("Đang duyệt...") : tr("Phê duyệt làm Topic chuẩn")}
             </button>
           </div>
         </form>
@@ -1136,6 +1145,8 @@ function ReviewProposalModal({ proposal, saving, error, onClose, onSubmit }) {
 // Sub-Modal: Quản lý Topic Aliases
 // ─────────────────────────────────────────────
 function AliasManagerModal({ topic, onClose }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.topicsText[text] || text) : text;
   const [aliases, setAliases] = useState([]);
   const [newAlias, setNewAlias] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1150,11 +1161,11 @@ function AliasManagerModal({ topic, onClose }) {
       const res = await TopicService.getAliases(topic.id);
       setAliases(res.data || []);
     } catch (err) {
-      setError(parseApiError(err, 'Không thể tải danh sách Alias.'));
+      setError(parseApiError(err, tr("Không thể tải danh sách Alias.")));
     } finally {
       setLoading(false);
     }
-  }, [topic.id]);
+  }, [topic.id, lang]);
 
   useEffect(() => {
     loadAliases();
@@ -1169,10 +1180,10 @@ function AliasManagerModal({ topic, onClose }) {
     try {
       await TopicService.addAlias(topic.id, newAlias.trim());
       setNewAlias('');
-      setSuccess('Đã thêm Alias thành công.');
+      setSuccess(tr("Đã thêm Alias thành công."));
       await loadAliases();
     } catch (err) {
-      setError(parseApiError(err, 'Không thể thêm Alias.'));
+      setError(parseApiError(err, tr("Không thể thêm Alias.")));
     } finally {
       setSubmitting(false);
     }
@@ -1184,10 +1195,10 @@ function AliasManagerModal({ topic, onClose }) {
     setSuccess('');
     try {
       await TopicService.deleteAlias(topic.id, aliasId);
-      setSuccess('Đã xóa Alias.');
+      setSuccess(tr("Đã xóa Alias."));
       await loadAliases();
     } catch (err) {
-      setError(parseApiError(err, 'Không thể xóa Alias.'));
+      setError(parseApiError(err, tr("Không thể xóa Alias.")));
     } finally {
       setSubmitting(false);
     }
@@ -1198,8 +1209,8 @@ function AliasManagerModal({ topic, onClose }) {
       <div className="module-modal__panel card" style={{ maxWidth: 540 }}>
         <div className="module-modal__header">
           <div>
-            <p className="module-page__eyebrow" style={{ margin: 0 }}>Từ đồng nghĩa (Synonyms)</p>
-            <h3 style={{ margin: '4px 0 0' }}>Quản lý Alias: {topic.name}</h3>
+            <p className="module-page__eyebrow" style={{ margin: 0 }}>{tr("Từ đồng nghĩa (Synonyms)")}</p>
+            <h3 style={{ margin: '4px 0 0' }}>{tr("Quản lý Alias:")} {topic.name}</h3>
           </div>
           <button className="module-icon-button" type="button" onClick={onClose}>
             <span className="material-symbols-outlined">close</span>
@@ -1207,14 +1218,14 @@ function AliasManagerModal({ topic, onClose }) {
         </div>
 
         <p className="module-secondary-text" style={{ fontSize: '0.8rem', marginTop: 8 }}>
-          Alias giúp hệ thống tự động nhận diện câu hỏi từ Excel hoặc AI matching khi giảng viên dùng cách viết khác. Không được trùng với tên Topic hoặc mã môn học khác.
+          {tr("Alias giúp hệ thống tự động nhận diện câu hỏi từ Excel hoặc AI matching khi giảng viên dùng cách viết khác. Không được trùng với tên Topic hoặc mã môn học khác.")}
         </p>
 
         {/* Form thêm alias */}
         <form onSubmit={handleAdd} style={{ display: 'flex', gap: 8, marginTop: 12 }}>
           <input
             className="module-input"
-            placeholder="Nhập tên Alias mới (VD: Con trỏ trong C)..."
+            placeholder={tr("Nhập tên Alias mới (VD: Con trỏ trong C)...")}
             value={newAlias}
             onChange={(e) => setNewAlias(e.target.value)}
             maxLength={200}
@@ -1222,7 +1233,7 @@ function AliasManagerModal({ topic, onClose }) {
             autoFocus
           />
           <button className="btn btn-primary" type="submit" disabled={submitting || !newAlias.trim()} style={{ whiteSpace: 'nowrap' }}>
-            {submitting ? 'Thêm...' : '+ Thêm Alias'}
+            {submitting ? tr("Thêm...") : tr("+ Thêm Alias")}
           </button>
         </form>
 
@@ -1241,12 +1252,12 @@ function AliasManagerModal({ topic, onClose }) {
 
         {/* Danh sách alias */}
         <div style={{ marginTop: 16 }}>
-          <h4 style={{ margin: '0 0 8px', fontSize: '0.88rem' }}>Danh sách Alias hiện có ({aliases.length})</h4>
+          <h4 style={{ margin: '0 0 8px', fontSize: '0.88rem' }}>{tr("Danh sách Alias hiện có (")}{aliases.length})</h4>
           {loading ? (
-            <div className="module-secondary-text" style={{ padding: 12 }}>Đang tải alias...</div>
+            <div className="module-secondary-text" style={{ padding: 12 }}>{tr("Đang tải alias...")}</div>
           ) : aliases.length === 0 ? (
             <div className="module-secondary-text" style={{ padding: 12, background: 'var(--color-surface-muted)', borderRadius: 8 }}>
-              Chưa có alias nào cho Topic này.
+              {tr("Chưa có alias nào cho Topic này.")}
             </div>
           ) : (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
@@ -1278,7 +1289,7 @@ function AliasManagerModal({ topic, onClose }) {
                       display: 'flex',
                       color: '#9ca3af',
                     }}
-                    title={`Xóa alias "${a.alias}"`}
+                    title={(lang === 'en' ? `Remove alias "${a.alias}"` : `Xóa alias "${a.alias}"`)}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: 16 }}>close</span>
                   </button>
@@ -1290,7 +1301,7 @@ function AliasManagerModal({ topic, onClose }) {
 
         <div className="module-modal__actions" style={{ marginTop: 20 }}>
           <button className="btn btn-secondary" type="button" onClick={onClose}>
-            Hoàn tất
+            {tr("Hoàn tất")}
           </button>
         </div>
       </div>
@@ -1302,6 +1313,8 @@ function AliasManagerModal({ topic, onClose }) {
 // Sub-Modal: Xác nhận đổi trạng thái (Deactivate)
 // ─────────────────────────────────────────────
 function ToggleStatusDialog({ topic, saving, error, onClose, onConfirm }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.topicsText[text] || text) : text;
   const isDeactivating = topic.is_active !== false;
 
   return (
@@ -1316,7 +1329,7 @@ function ToggleStatusDialog({ topic, saving, error, onClose, onConfirm }) {
               {isDeactivating ? 'warning' : 'restart_alt'}
             </span>
             <h3 style={{ margin: 0 }}>
-              {isDeactivating ? 'Ngừng sử dụng Topic?' : 'Kích hoạt lại Topic?'}
+              {isDeactivating ? tr("Ngừng sử dụng Topic?") : tr("Kích hoạt lại Topic?")}
             </h3>
           </div>
           <button className="module-icon-button" type="button" onClick={onClose}>
@@ -1326,7 +1339,7 @@ function ToggleStatusDialog({ topic, saving, error, onClose, onConfirm }) {
 
         <div style={{ marginTop: 12 }}>
           <p style={{ margin: 0 }}>
-            Bạn có chắc muốn {isDeactivating ? 'ngừng sử dụng' : 'kích hoạt lại'} Topic <strong>“{topic.name}”</strong>?
+            {tr("Bạn có chắc muốn")} {isDeactivating ? tr("ngừng sử dụng") : tr("kích hoạt lại")} Topic <strong>“{topic.name}”</strong>?
           </p>
           {isDeactivating && (
             <div
@@ -1340,7 +1353,7 @@ function ToggleStatusDialog({ topic, saving, error, onClose, onConfirm }) {
                 color: '#991b1b',
               }}
             >
-              Hệ thống <strong>không xóa cứng</strong> Topic này để bảo toàn {topic.flashcard_count ?? 0} Flashcards và dữ liệu phân tích học tập lịch sử của sinh viên. Topic sẽ không hiển thị khi chọn chủ đề cho Flashcard mới.
+              {tr("Hệ thống")} <strong>{tr("không xóa cứng")}</strong> {tr("Topic này để bảo toàn")} {topic.flashcard_count ?? 0} {tr("Flashcards và dữ liệu phân tích học tập lịch sử của sinh viên. Topic sẽ không hiển thị khi chọn chủ đề cho Flashcard mới.")}
             </div>
           )}
         </div>
@@ -1354,7 +1367,7 @@ function ToggleStatusDialog({ topic, saving, error, onClose, onConfirm }) {
 
         <div className="module-modal__actions" style={{ marginTop: 16 }}>
           <button className="btn btn-secondary" type="button" onClick={onClose} disabled={saving}>
-            Hủy
+            {tr("Hủy")}
           </button>
           <button
             className={`btn ${isDeactivating ? 'btn-danger' : 'btn-primary'}`}
@@ -1364,10 +1377,10 @@ function ToggleStatusDialog({ topic, saving, error, onClose, onConfirm }) {
             style={isDeactivating ? { background: '#dc2626', color: '#fff', border: 'none' } : undefined}
           >
             {saving
-              ? 'Đang xử lý...'
+              ? tr("Đang xử lý...")
               : isDeactivating
-              ? 'Xác nhận ngừng sử dụng'
-              : 'Xác nhận kích hoạt lại'}
+              ? tr("Xác nhận ngừng sử dụng")
+              : tr("Xác nhận kích hoạt lại")}
           </button>
         </div>
       </div>
@@ -1379,6 +1392,8 @@ function ToggleStatusDialog({ topic, saving, error, onClose, onConfirm }) {
 // Sub-Modal: Import Canonical Topics bằng Excel
 // ─────────────────────────────────────────────
 function TopicExcelImportModal({ subject, onClose, onSuccess }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.topicsText[text] || text) : text;
   const [file, setFile] = useState(null);
   const [downloading, setDownloading] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -1402,7 +1417,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
       link.parentNode.removeChild(link);
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      setError(parseApiError(err, 'Không thể tải file mẫu. Vui lòng thử lại sau.'));
+      setError(parseApiError(err, tr("Không thể tải file mẫu. Vui lòng thử lại sau.")));
     } finally {
       setDownloading(false);
     }
@@ -1420,7 +1435,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
       const res = await TopicService.importExcel(subject.id, selectedFile, { preview: true });
       setPreviewResult(res);
     } catch (err) {
-      setError(parseApiError(err, 'Không thể đọc file hoặc file không đúng định dạng.'));
+      setError(parseApiError(err, tr("Không thể đọc file hoặc file không đúng định dạng.")));
     } finally {
       setPreviewing(false);
     }
@@ -1428,7 +1443,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
 
   const handleConfirmImport = async () => {
     if (!file) {
-      setError('Vui lòng chọn file Excel để import');
+      setError(tr("Vui lòng chọn file Excel để import"));
       return;
     }
     setImporting(true);
@@ -1438,10 +1453,10 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
       const res = await TopicService.importExcel(subject.id, file, { preview: false });
       setImportResult(res);
       if (res.importedCount > 0) {
-        onSuccess(`Đã import thành công ${res.importedCount} Topic chuẩn!`);
+        onSuccess((lang === 'en' ? `Successfully imported ${res.importedCount} canonical topics!` : `Đã import thành công ${res.importedCount} Topic chuẩn!`));
       }
     } catch (err) {
-      setError(parseApiError(err, 'Có lỗi xảy ra khi import danh sách Topic.'));
+      setError(parseApiError(err, tr("Có lỗi xảy ra khi import danh sách Topic.")));
     } finally {
       setImporting(false);
     }
@@ -1477,13 +1492,13 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
               <span className="material-symbols-outlined" style={{ color: 'var(--color-primary)', fontSize: 24 }}>
                 upload_file
               </span>
-              <h3 style={{ margin: 0, fontSize: '1.25rem' }}>Import Topic chuẩn bằng Excel</h3>
+              <h3 style={{ margin: 0, fontSize: '1.25rem' }}>{tr("Import Topic chuẩn bằng Excel")}</h3>
             </div>
             <p className="module-secondary-text" style={{ margin: '4px 0 0', fontSize: '0.84rem' }}>
-              Môn học: <strong>{subject?.name}</strong> ({subject?.code}) • Mô hình phẳng Flat Topic (không có Chapter)
+              {tr("Môn học:")} <strong>{subject?.name}</strong> ({subject?.code}{tr(") • Mô hình phẳng Flat Topic (không có Chapter)")}
             </p>
           </div>
-          <button className="module-icon-button" type="button" onClick={onClose} aria-label="Đóng">
+          <button className="module-icon-button" type="button" onClick={onClose} aria-label={tr("Đóng")}>
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
@@ -1509,10 +1524,10 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
           >
             <span className="material-symbols-outlined">check_circle</span>
             <div>
-              <strong>Import hoàn tất:</strong> Đã tạo thành công{' '}
-              <strong>{importResult.importedCount}</strong> Topic chuẩn.
+              <strong>{tr("Import hoàn tất:")}</strong> {tr("Đã tạo thành công")}{' '}
+              <strong>{importResult.importedCount}</strong> {tr("Topic chuẩn.")}
               {importResult.skippedCount > 0 && (
-                <span> (Bỏ qua {importResult.skippedCount} dòng do trùng lặp hoặc thiếu thông tin).</span>
+                <span> {tr("(Bỏ qua")} {importResult.skippedCount} {tr("dòng do trùng lặp hoặc thiếu thông tin).")}</span>
               )}
             </div>
           </div>
@@ -1532,10 +1547,10 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
             <div style={{ flex: 1, minWidth: 260 }}>
               <h4 style={{ margin: '0 0 6px', fontSize: '0.92rem', color: '#1d4ed8', display: 'flex', alignItems: 'center', gap: 6 }}>
                 <span className="material-symbols-outlined" style={{ fontSize: 18 }}>lightbulb</span>
-                Cấu trúc file mẫu Excel (.xlsx, .csv)
+                {tr("Cấu trúc file mẫu Excel (.xlsx, .csv)")}
               </h4>
               <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--color-ink-muted)', lineHeight: 1.5 }}>
-                File mẫu chuẩn gồm 4 cột ở dòng 1: <strong>Mã Topic</strong> (tùy chọn), <strong>Tên Topic</strong> (<span style={{ color: '#ef4444' }}>*bắt buộc</span>), <strong>Mô tả</strong> và <strong>Từ đồng nghĩa</strong> (phân cách bằng dấu chấm phẩy <code>;</code>).
+                {tr("File mẫu chuẩn gồm 4 cột ở dòng 1:")} <strong>{tr("Mã Topic")}</strong> {tr("(tùy chọn),")} <strong>{tr("Tên Topic")}</strong> (<span style={{ color: '#ef4444' }}>{tr("*bắt buộc")}</span>), <strong>{tr("Mô tả")}</strong> {tr("và")} <strong>{tr("Từ đồng nghĩa")}</strong> {tr("(phân cách bằng dấu chấm phẩy")} <code>;</code>).
               </p>
             </div>
             <button
@@ -1546,7 +1561,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
               style={{ fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}
             >
               <span className="material-symbols-outlined" style={{ fontSize: 18 }}>download</span>
-              {downloading ? 'Đang tải mẫu...' : 'Tải file mẫu (.xlsx)'}
+              {downloading ? tr("Đang tải mẫu...") : tr("Tải file mẫu (.xlsx)")}
             </button>
           </div>
         </div>
@@ -1588,10 +1603,10 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                   upload_file
                 </span>
                 <p style={{ margin: '8px 0 2px', fontWeight: 600, fontSize: '0.9rem' }}>
-                  Nhấp để chọn file hoặc kéo thả file Excel vào đây
+                  {tr("Nhấp để chọn file hoặc kéo thả file Excel vào đây")}
                 </p>
                 <p className="module-secondary-text" style={{ margin: 0, fontSize: '0.78rem' }}>
-                  Hỗ trợ định dạng .xlsx, .xls hoặc .csv (tối đa 10MB)
+                  {tr("Hỗ trợ định dạng .xlsx, .xls hoặc .csv (tối đa 10MB)")}
                 </p>
               </div>
             ) : (
@@ -1626,7 +1641,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                     onClick={() => fileInputRef.current?.click()}
                     disabled={importing || previewing}
                   >
-                    Chọn file khác
+                    {tr("Chọn file khác")}
                   </button>
                   <button
                     type="button"
@@ -1638,7 +1653,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                       setError('');
                     }}
                     disabled={importing || previewing}
-                    title="Hủy file"
+                    title={tr("Hủy file")}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: 18 }}>delete</span>
                   </button>
@@ -1654,7 +1669,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
             <span className="material-symbols-outlined" style={{ animation: 'spin 1s linear infinite', fontSize: 28 }}>
               progress_activity
             </span>
-            <p style={{ margin: '8px 0 0', fontSize: '0.86rem' }}>Đang phân tích và kiểm tra tính hợp lệ của file Excel...</p>
+            <p style={{ margin: '8px 0 0', fontSize: '0.86rem' }}>{tr("Đang phân tích và kiểm tra tính hợp lệ của file Excel...")}</p>
           </div>
         )}
 
@@ -1663,7 +1678,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
             {/* Summary pills */}
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
               <span className="module-badge" style={{ fontSize: '0.8rem', padding: '4px 10px' }}>
-                Tổng số dòng: <strong>{previewResult.total}</strong>
+                {tr("Tổng số dòng:")} <strong>{previewResult.total}</strong>
               </span>
               <span
                 className="module-badge"
@@ -1676,7 +1691,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                 }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: 14, marginRight: 4 }}>check_circle</span>
-                Sẵn sàng import: <strong>{previewResult.validCount}</strong>
+                {tr("Sẵn sàng import:")} <strong>{previewResult.validCount}</strong>
               </span>
               {previewResult.invalidCount > 0 && (
                 <span
@@ -1690,7 +1705,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                   }}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: 14, marginRight: 4 }}>warning</span>
-                  Bỏ qua / lỗi: <strong>{previewResult.invalidCount}</strong>
+                  {tr("Bỏ qua / lỗi:")} <strong>{previewResult.invalidCount}</strong>
                 </span>
               )}
             </div>
@@ -1700,12 +1715,12 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
               <table className="module-table" style={{ fontSize: '0.82rem', margin: 0 }}>
                 <thead>
                   <tr>
-                    <th style={{ width: 50, textAlign: 'center' }}>Dòng</th>
-                    <th style={{ width: 110 }}>Trạng thái</th>
-                    <th style={{ width: 110 }}>Mã Topic</th>
-                    <th style={{ minWidth: 160 }}>Tên Topic (*)</th>
-                    <th>Mô tả</th>
-                    <th style={{ minWidth: 140 }}>Từ đồng nghĩa</th>
+                    <th style={{ width: 50, textAlign: 'center' }}>{tr("Dòng")}</th>
+                    <th style={{ width: 110 }}>{tr("Trạng thái")}</th>
+                    <th style={{ width: 110 }}>{tr("Mã Topic")}</th>
+                    <th style={{ minWidth: 160 }}>{tr("Tên Topic (*)")}</th>
+                    <th>{tr("Mô tả")}</th>
+                    <th style={{ minWidth: 140 }}>{tr("Từ đồng nghĩa")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1717,14 +1732,14 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                           className="module-badge module-badge--success"
                           style={{ fontSize: '0.72rem', padding: '2px 6px' }}
                         >
-                          Hợp lệ
+                          {tr("Hợp lệ")}
                         </span>
                       </td>
                       <td>
                         {item.code ? (
                           <span className="module-code" style={{ fontSize: '0.74rem' }}>{item.code}</span>
                         ) : (
-                          <span style={{ color: 'var(--color-ink-muted)', fontSize: '0.74rem' }}>(trống)</span>
+                          <span style={{ color: 'var(--color-ink-muted)', fontSize: '0.74rem' }}>{tr("(trống)")}</span>
                         )}
                       </td>
                       <td>
@@ -1767,7 +1782,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                           }}
                           title={item.reason}
                         >
-                          Bỏ qua
+                          {tr("Bỏ qua")}
                         </span>
                       </td>
                       <td>
@@ -1778,7 +1793,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                         )}
                       </td>
                       <td>
-                        <div style={{ color: '#b91c1c' }}>{item.name || '(Trống)'}</div>
+                        <div style={{ color: '#b91c1c' }}>{item.name || tr("(Trống)")}</div>
                         <div style={{ fontSize: '0.72rem', color: '#dc2626' }}>{item.reason}</div>
                       </td>
                       <td style={{ color: 'var(--color-ink-muted)' }}>-</td>
@@ -1800,7 +1815,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
               onClick={onClose}
               style={{ fontSize: '0.85rem' }}
             >
-              Hoàn tất & Đóng
+              {tr("Hoàn tất & Đóng")}
             </button>
           ) : (
             <>
@@ -1811,7 +1826,7 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                 disabled={importing}
                 style={{ fontSize: '0.85rem' }}
               >
-                Hủy
+                {tr("Hủy")}
               </button>
               <button
                 className="btn btn-primary"
@@ -1824,10 +1839,10 @@ function TopicExcelImportModal({ subject, onClose, onSuccess }) {
                   {importing ? 'progress_activity' : 'file_upload'}
                 </span>
                 {importing
-                  ? 'Đang import dữ liệu...'
+                  ? tr("Đang import dữ liệu...")
                   : previewResult
-                  ? `Xác nhận Import (${previewResult.validCount} Topic)`
-                  : 'Tiến hành Import'}
+                  ? (lang === 'en' ? `Confirm import (${previewResult.validCount} topics)` : `Xác nhận Import (${previewResult.validCount} Topic)`)
+                  : tr("Tiến hành Import")}
               </button>
             </>
           )}
