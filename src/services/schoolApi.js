@@ -47,3 +47,18 @@ export async function updateSchoolSettings(payload) {
   const response = await api.patch("/schools/settings", payload, { schoolScoped: true });
   return response.data;
 }
+
+export async function getSchoolBillingPlans() {
+  const response = await api.get("/schools/billing/plans", { schoolScoped: true });
+  return response.data;
+}
+
+export async function createSchoolBillingCheckout(payload) {
+  const response = await api.post("/schools/billing/checkout", payload, { schoolScoped: true });
+  return response.data;
+}
+
+export async function checkSchoolBillingStatus(orderCode) {
+  const response = await api.get(`/schools/billing/status/${orderCode}`, { schoolScoped: true });
+  return response.data;
+}

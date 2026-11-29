@@ -142,10 +142,30 @@ export default function SchoolRegistrationPage() {
               <div className="mt-5 grid gap-3 sm:grid-cols-2">
                 {plans.map((plan) => {
                   const chosen = form.plan_id === plan.id;
-                  return <button type="button" key={plan.id} onClick={() => update("plan_id", plan.id)} className={`rounded-xl border p-4 text-left transition ${chosen ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500" : "border-slate-200 hover:border-orange-300"}`}>
-                    <span className="font-bold">{plan.name}</span>
-                    <span className="mt-1 block text-sm text-slate-500">{plan.description}</span>
-                    <span className="mt-3 block font-semibold text-orange-700">Từ {formatCurrency(plan.price_monthly)} / tháng</span>
+                  const features = Array.isArray(plan.features) ? plan.features : [];
+                  return <button type="button" key={plan.id} onClick={() => update("plan_id", plan.id)} className={`flex flex-col justify-between rounded-xl border p-4 text-left transition ${chosen ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500" : "border-slate-200 hover:border-orange-300"}`}>
+                    <div>
+                      <span className="font-bold text-slate-900">{plan.name}</span>
+                      <span className="mt-1 block text-xs leading-5 text-slate-500">{plan.description}</span>
+                      {plan.student_limit != null && (
+                        <span className="mt-2 inline-block rounded-full bg-orange-100/80 px-2.5 py-0.5 text-xs font-bold text-orange-800">
+                          Tối đa {Number(plan.student_limit).toLocaleString("vi-VN")} sinh viên
+                        </span>
+                      )}
+                      {features.length > 0 && (
+                        <ul className="mt-2.5 space-y-1 text-xs text-slate-600">
+                          {features.slice(0, 4).map((feat) => (
+                            <li key={String(feat)} className="flex items-center gap-1.5">
+                              <span className="text-emerald-600 font-bold">✓</span>
+                              <span>{String(feat)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                    <span className="mt-3 block font-semibold text-orange-700">
+                      {formatCurrency(plan.price_monthly)} / tháng · {formatCurrency(plan.price_yearly)} / năm
+                    </span>
                   </button>;
                 })}
               </div>

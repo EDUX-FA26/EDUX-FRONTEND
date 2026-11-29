@@ -1,6 +1,14 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useCallback } from "react";
+import { createPortal } from "react-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useSchool } from "../../contexts/SchoolContext";
-import { getSchoolSettings, updateSchoolSettings } from "../../services/schoolApi";
+import {
+  getSchoolSettings,
+  updateSchoolSettings,
+  getSchoolBillingPlans,
+  createSchoolBillingCheckout,
+  checkSchoolBillingStatus,
+} from "../../services/schoolApi";
 import EduxAlert from "../../components/common/EduxAlert";
 import {
   Building2,
@@ -13,10 +21,26 @@ import {
   Sparkles,
   ExternalLink,
   RotateCcw,
+  Users,
+  ArrowUpRight,
+  RefreshCw,
+  AlertTriangle,
+  Check,
+  X,
+  CreditCard,
 } from "lucide-react";
+
+function formatCurrency(value) {
+  return new Intl.NumberFormat("vi-VN", {
+    style: "currency",
+    currency: "VND",
+    maximumFractionDigits: 0,
+  }).format(Number(value || 0));
+}
 
 export default function SchoolProfilePage() {
   const { currentSchool, refreshSchools } = useSchool();
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [form, setForm] = useState({
     name: "",
@@ -32,16 +56,24 @@ export default function SchoolProfilePage() {
 
   const [initialData, setInitialData] = useState(null);
   const [subscriptionInfo, setSubscriptionInfo] = useState(null);
+  const [billingPlans, setBillingPlans] = useState([]);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState("");
+  const [billingCycle, setBillingCycle] = useState("monthly");
+  const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       setLoading(true);
       setErrorMessage("");
-      const res = await getSchoolSettings();
+      const [res, billingRes] = await Promise.all([
+        getSchoolSettings(),
+        getSchoolBillingPlans().catch(() => null),
+      ]);
       if (res?.data) {
         const d = res.data;
         const formData = {
@@ -60,15 +92,23 @@ export default function SchoolProfilePage() {
         setSubscriptionInfo({
           status: d.status || "active",
           created_at: d.created_at,
-          plan_name: d.plan_name || "Gói tiêu chuẩn (Standard)",
+          plan_id: d.plan_id || null,
+          plan_name: d.plan_name || "Chưa đăng ký gói",
           billing_cycle: d.billing_cycle || "monthly",
           subscription_status: d.subscription_status || "active",
           subscription_start: d.subscription_start,
           subscription_end: d.subscription_end,
           student_limit: d.student_limit,
-          storage_limit_gb: d.storage_limit_gb,
-          ai_requests_limit: d.ai_requests_limit,
+          active_students: Number(d.active_students || 0),
+          active_lecturers: Number(d.active_lecturers || 0),
+          remaining_student_slots: d.remaining_student_slots,
+          student_usage_percent: Number(d.student_usage_percent || 0),
+          is_limit_reached: Boolean(d.is_limit_reached),
+          is_expired: Boolean(d.is_expired),
         });
+      }
+      if (billingRes?.data?.plans) {
+        setBillingPlans(billingRes.data.plans);
       }
     } catch (err) {
       setErrorMessage(
@@ -79,11 +119,91 @@ export default function SchoolProfilePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentSchool?.name, currentSchool?.code]);
 
   useEffect(() => {
     loadData();
-  }, [currentSchool?.id, currentSchool?.schoolId]);
+  }, [currentSchool?.id, currentSchool?.schoolId, loadData]);
+
+  // Auto-verify PayOS return redirect (?payment=return&orderCode=...)
+  useEffect(() => {
+    const paymentState = searchParams.get("payment");
+    const orderCode = searchParams.get("orderCode");
+    if (!paymentState || !orderCode) return;
+
+    let active = true;
+    const verify = async () => {
+      if (paymentState === "cancelled") {
+        if (active) setErrorMessage("Bạn đã hủy phiên thanh toán nâng cấp/gia hạn gói.");
+      } else if (paymentState === "return") {
+        try {
+          const res = await checkSchoolBillingStatus(orderCode);
+          if (!active) return;
+          if (res?.data?.transaction?.status === "success" || res?.data?.payos_status === "PAID") {
+            setSuccessMessage(
+              `Thanh toán thành công! Trường đã được cập nhật lên "${res.data?.usage?.plan_name || "gói mới"}" (Hạn mức ${Number(res.data?.usage?.student_limit || 0).toLocaleString("vi-VN")} sinh viên).`
+            );
+            await loadData();
+            if (typeof refreshSchools === "function") refreshSchools();
+          } else {
+            setErrorMessage("Giao dịch đang chờ PayOS xác nhận. Vui lòng tải lại sau vài giây nếu bạn đã chuyển khoản.");
+          }
+        } catch (err) {
+          if (active) {
+            setErrorMessage(err.response?.data?.message || "Không thể xác nhận trạng thái thanh toán.");
+          }
+        }
+      }
+
+      if (active) {
+        const nextParams = new URLSearchParams(searchParams);
+        nextParams.delete("payment");
+        nextParams.delete("orderCode");
+        nextParams.delete("code");
+        nextParams.delete("id");
+        nextParams.delete("cancel");
+        nextParams.delete("status");
+        setSearchParams(nextParams, { replace: true });
+      }
+    };
+
+    verify();
+    return () => { active = false; };
+  }, [searchParams, setSearchParams, loadData, refreshSchools]);
+
+  const openUpgradeModal = (defaultPlanId = "") => {
+    const activeStudents = Number(subscriptionInfo?.active_students || 0);
+    const eligible = billingPlans.find(
+      (p) =>
+        (defaultPlanId ? p.id === defaultPlanId : p.id !== subscriptionInfo?.plan_id) &&
+        (p.student_limit === null || Number(p.student_limit) >= activeStudents)
+    ) || billingPlans[0];
+    setSelectedPlanId(eligible?.id || subscriptionInfo?.plan_id || "");
+    setBillingCycle(subscriptionInfo?.billing_cycle || "monthly");
+    setShowUpgradeModal(true);
+  };
+
+  const handleCheckout = async (e) => {
+    e.preventDefault();
+    if (!selectedPlanId) return;
+    setCheckoutSubmitting(true);
+    setErrorMessage("");
+    try {
+      const res = await createSchoolBillingCheckout({
+        plan_id: selectedPlanId,
+        billing_cycle: billingCycle,
+      });
+      if (res?.data?.checkoutUrl) {
+        window.location.assign(res.data.checkoutUrl);
+      } else {
+        setErrorMessage("Không nhận được liên kết thanh toán từ PayOS.");
+        setCheckoutSubmitting(false);
+      }
+    } catch (err) {
+      setErrorMessage(err.response?.data?.message || "Không thể khởi tạo thanh toán PayOS.");
+      setCheckoutSubmitting(false);
+    }
+  };
 
   const handleChange = (field, value) => {
     setForm((prev) => ({ ...prev, [field]: value }));
@@ -291,27 +411,174 @@ export default function SchoolProfilePage() {
           </div>
         </div>
 
-        {/* Quick Subscription Summary */}
+        {/* Quick Subscription Badge */}
         {subscriptionInfo && (
-          <div className="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80 text-right shrink-0">
-            <div className="flex items-center justify-end gap-1.5 text-xs font-bold text-slate-700">
-              <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+          <div className="px-4 py-2.5 rounded-xl bg-orange-50/70 border border-orange-200/80 text-right shrink-0">
+            <div className="flex items-center justify-end gap-1.5 text-xs font-bold text-slate-800">
+              <Sparkles className="w-3.5 h-3.5 text-orange-500" />
               <span>{subscriptionInfo.plan_name}</span>
-              <span className="inline-block px-1.5 py-0.2 rounded text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-700">
-                {subscriptionInfo.subscription_status || "Active"}
+              <span
+                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                  subscriptionInfo.is_expired
+                    ? "bg-rose-100 text-rose-700"
+                    : "bg-emerald-100 text-emerald-700"
+                }`}
+              >
+                {subscriptionInfo.is_expired ? "Hết hạn" : "Đang hoạt động"}
               </span>
             </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Chu kỳ: <span className="font-semibold text-slate-700">{subscriptionInfo.billing_cycle === "yearly" ? "Theo năm" : "Theo tháng"}</span>
-            </p>
-            <p className="text-xs text-slate-500 mt-0.5">
-              SV: <span className="font-semibold text-slate-700">{subscriptionInfo.student_limit ? `${subscriptionInfo.student_limit} người` : "Không giới hạn"}</span>
-              {" · "}
-              Dung lượng: <span className="font-semibold text-slate-700">{subscriptionInfo.storage_limit_gb ? `${subscriptionInfo.storage_limit_gb} GB` : "Theo gói"}</span>
+            <p className="text-xs text-slate-600 mt-1">
+              Chu kỳ: <span className="font-semibold text-slate-800">{subscriptionInfo.billing_cycle === "yearly" ? "Theo năm" : "Theo tháng"}</span>
+              {subscriptionInfo.subscription_end && (
+                <>
+                  {" · "}Hết hạn:{" "}
+                  <span className="font-semibold text-slate-800">
+                    {new Date(subscriptionInfo.subscription_end).toLocaleDateString("vi-VN")}
+                  </span>
+                </>
+              )}
             </p>
           </div>
         )}
       </section>
+
+      {/* Dedicated Subscription & Student Quota Monitoring Panel */}
+      {subscriptionInfo && (
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm mb-5">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-slate-100">
+            <div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <Users className="w-4 h-4 text-orange-600" />
+                <h3 className="text-base font-bold text-slate-900 m-0">
+                  {subscriptionInfo.plan_name}
+                </h3>
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-orange-50 text-orange-700 border border-orange-200">
+                  Gói dịch vụ hiện tại
+                </span>
+                <span
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${
+                    subscriptionInfo.is_expired
+                      ? "bg-rose-100 text-rose-700"
+                      : "bg-emerald-100 text-emerald-700"
+                  }`}
+                >
+                  {subscriptionInfo.is_expired ? "Đã hết hạn" : "Đang hoạt động"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-1 m-0">
+                Hạn mức quản lý sinh viên thực tế của trường theo gói thuê bao hiện tại.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2.5 flex-wrap shrink-0">
+              {subscriptionInfo.plan_id && (
+                <button
+                  type="button"
+                  onClick={() => openUpgradeModal(subscriptionInfo.plan_id)}
+                  className="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-semibold text-slate-700 transition cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5 text-orange-600" />
+                  Gia hạn gói hiện tại
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => openUpgradeModal()}
+                className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
+              >
+                <ArrowUpRight className="w-4 h-4" />
+                Nâng cấp gói
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-1 lg:grid-cols-3 gap-4 items-center">
+            {/* Progress Bar */}
+            <div className="lg:col-span-2 space-y-2">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs font-semibold text-slate-600">
+                  Hạn mức quản lý sinh viên
+                </span>
+                <div className="flex items-baseline gap-2">
+                  <span
+                    className={`text-xl font-extrabold ${
+                      subscriptionInfo.is_limit_reached
+                        ? "text-rose-600"
+                        : subscriptionInfo.student_usage_percent >= 80
+                        ? "text-amber-600"
+                        : "text-slate-900"
+                    }`}
+                  >
+                    {subscriptionInfo.active_students.toLocaleString("vi-VN")} /{" "}
+                    {subscriptionInfo.student_limit !== null && subscriptionInfo.student_limit !== undefined
+                      ? Number(subscriptionInfo.student_limit).toLocaleString("vi-VN")
+                      : "∞"}
+                  </span>
+                  {subscriptionInfo.student_limit != null && (
+                    <span className="text-xs font-bold text-slate-500">
+                      ({subscriptionInfo.student_usage_percent}%)
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    subscriptionInfo.is_limit_reached
+                      ? "bg-rose-500"
+                      : subscriptionInfo.student_usage_percent >= 80
+                      ? "bg-amber-500"
+                      : "bg-emerald-500"
+                  }`}
+                  style={{ width: `${subscriptionInfo.student_usage_percent}%` }}
+                />
+              </div>
+
+              {subscriptionInfo.is_limit_reached && (
+                <div className="mt-2 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>Đã đạt giới hạn. Vui lòng nâng cấp gói để thêm sinh viên.</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeModal()}
+                    className="font-bold text-rose-700 underline hover:text-rose-900 shrink-0 cursor-pointer"
+                  >
+                    Nâng cấp ngay
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {/* Active Students vs Remaining Slots */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                <p className="text-[11px] font-medium text-slate-500 m-0">Sinh viên đang quản lý</p>
+                <p className="text-xl font-extrabold text-slate-900 mt-1 mb-0">
+                  {subscriptionInfo.active_students.toLocaleString("vi-VN")}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3">
+                <p className="text-[11px] font-medium text-slate-500 m-0">Số suất còn lại</p>
+                <p
+                  className={`text-xl font-extrabold mt-1 mb-0 ${
+                    subscriptionInfo.remaining_student_slots === 0
+                      ? "text-rose-600"
+                      : "text-emerald-600"
+                  }`}
+                >
+                  {subscriptionInfo.remaining_student_slots !== null &&
+                  subscriptionInfo.remaining_student_slots !== undefined
+                    ? Number(subscriptionInfo.remaining_student_slots).toLocaleString("vi-VN")
+                    : "∞"}
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* 2-Column Balanced Form Grid */}
       <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-5 items-start">
@@ -537,6 +804,159 @@ export default function SchoolProfilePage() {
           </div>
         </div>
       </form>
+
+      {/* Modal: Nâng cấp / Gia hạn gói dịch vụ qua PayOS */}
+      {showUpgradeModal &&
+        createPortal(
+          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
+            <div className="w-full max-w-3xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="text-lg font-bold text-slate-900 m-0">
+                    Nâng cấp &amp; Gia hạn Gói dịch vụ EDUX
+                  </h2>
+                  <p className="text-xs text-slate-500 mt-0.5 m-0">
+                    Hiện đang quản lý <strong>{subscriptionInfo?.active_students || 0}</strong> sinh viên. Chọn gói phù hợp với quy mô trường của bạn.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowUpgradeModal(false)}
+                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCheckout} className="mt-4 space-y-4">
+                <div className="flex rounded-xl bg-slate-100 p-1 text-xs sm:text-sm font-semibold">
+                  {[
+                    ["monthly", "Thanh toán theo tháng"],
+                    ["yearly", "Thanh toán theo năm"],
+                  ].map(([cycleKey, label]) => (
+                    <button
+                      key={cycleKey}
+                      type="button"
+                      onClick={() => setBillingCycle(cycleKey)}
+                      className={`flex-1 rounded-lg px-3 py-2 transition cursor-pointer ${
+                        billingCycle === cycleKey
+                          ? "bg-white text-orange-600 shadow-xs"
+                          : "text-slate-600 hover:text-slate-900"
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {billingPlans.length === 0 ? (
+                  <p className="text-sm text-slate-500 py-6 text-center">
+                    Hiện chưa có gói dịch vụ nào đang mở bán.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    {billingPlans.map((plan) => {
+                      const activeStudents = Number(subscriptionInfo?.active_students || 0);
+                      const planLimit = plan.student_limit !== null ? Number(plan.student_limit) : null;
+                      const tooSmall = planLimit !== null && activeStudents > planLimit;
+                      const isCurrent = plan.id === subscriptionInfo?.plan_id;
+                      const chosen = selectedPlanId === plan.id;
+                      const price = billingCycle === "yearly" ? plan.price_yearly : plan.price_monthly;
+                      const features = Array.isArray(plan.features) ? plan.features : [];
+
+                      return (
+                        <button
+                          key={plan.id}
+                          type="button"
+                          disabled={tooSmall}
+                          onClick={() => setSelectedPlanId(plan.id)}
+                          className={`flex flex-col justify-between rounded-xl border p-4 text-left transition ${
+                            tooSmall
+                              ? "border-slate-200 bg-slate-50 opacity-50 cursor-not-allowed"
+                              : chosen
+                              ? "border-orange-500 bg-orange-50/60 ring-2 ring-orange-500/30 cursor-pointer"
+                              : "border-slate-200 bg-white hover:border-orange-300 cursor-pointer"
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="font-bold text-sm text-slate-900">{plan.name}</span>
+                              {isCurrent && (
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 shrink-0">
+                                  Hiện tại
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 mt-1 line-clamp-2">{plan.description}</p>
+                            <div className="mt-2.5 inline-block rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800">
+                              Tối đa {planLimit !== null ? planLimit.toLocaleString("vi-VN") : "∞"} SV
+                            </div>
+                            {features.length > 0 && (
+                              <ul className="mt-2.5 space-y-1 text-[11px] text-slate-600">
+                                {features.slice(0, 4).map((f) => (
+                                  <li key={String(f)} className="flex items-center gap-1">
+                                    <Check className="w-3 h-3 text-emerald-600 shrink-0" />
+                                    <span className="truncate">{String(f)}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            )}
+                            {tooSmall && (
+                              <p className="mt-2 text-[11px] font-semibold text-rose-600">
+                                Không đủ suất cho {activeStudents} SV hiện tại
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="mt-3 pt-2.5 border-t border-slate-100">
+                            <span className="text-base font-extrabold text-orange-600">
+                              {formatCurrency(price)}
+                            </span>
+                            <span className="text-xs text-slate-500">
+                              {" "}/ {billingCycle === "yearly" ? "năm" : "tháng"}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                  <Link
+                    to="/admin/users"
+                    className="text-xs font-semibold text-slate-500 hover:text-orange-600"
+                    onClick={() => setShowUpgradeModal(false)}
+                  >
+                    Quay lại Quản lý người dùng
+                  </Link>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowUpgradeModal(false)}
+                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+                    >
+                      Hủy
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={checkoutSubmitting || !selectedPlanId}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 px-4 py-2 text-xs sm:text-sm font-bold text-white disabled:opacity-50 transition cursor-pointer"
+                    >
+                      <CreditCard className="w-4 h-4" />
+                      {checkoutSubmitting
+                        ? "Đang chuyển sang PayOS..."
+                        : selectedPlanId === subscriptionInfo?.plan_id
+                        ? "Gia hạn qua PayOS"
+                        : "Thanh toán nâng cấp qua PayOS"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
     </main>
   );
 }

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import {
   getUsers,
@@ -84,6 +85,7 @@ export default function UserManagementPage() {
   const { t, lang } = useLanguage();
   const uLang = t?.schoolAdmin?.users;
   const [users, setUsers] = useState([]);
+  const [quota, setQuota] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -127,7 +129,10 @@ export default function UserManagementPage() {
     setLoading(true);
     setError(null);
     getUsers()
-      .then((res) => setUsers(res.data || []))
+      .then((res) => {
+        setUsers(res.data || []);
+        if (res.quota) setQuota(res.quota);
+      })
       .catch((err) => { 
         setError(err.response?.data?.message || 'Không thể tải danh sách người dùng.');
         setUsers([]);
@@ -148,7 +153,7 @@ export default function UserManagementPage() {
     if (!window.confirm(`Bạn có chắc muốn ${actionText} tài khoản của "${name}"?\n(Người dùng bị tạm khóa sẽ không thể đăng nhập vào hệ thống).`)) return;
     try {
       await toggleUserStatus(id, suspend);
-      setUsers(users.map(u => u.id === id ? { ...u, is_active: !suspend } : u));
+      fetchUsers();
       setAlertState({
         type: 'success',
         title: 'Thành công!',
@@ -226,6 +231,7 @@ export default function UserManagementPage() {
 
       setUsers(prev => prev.map(u => (u.id === editingUser.id ? { ...u, ...updated } : u)));
       setEditingUser(null);
+      fetchUsers();
       setAlertState({
         type: 'success',
         title: 'Thành công!',
@@ -364,6 +370,67 @@ export default function UserManagementPage() {
           </button>
         </div>
       </div>
+
+      {/* Student Subscription Quota Bar */}
+      {quota && quota.student_limit !== null && quota.student_limit !== undefined && (
+        <div
+          className={`shrink-0 mb-3 rounded-xl border px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+            quota.is_limit_reached || quota.is_expired
+              ? "border-rose-200 bg-rose-50/90 text-rose-900"
+              : quota.student_usage_percent >= 80
+              ? "border-amber-200 bg-amber-50/90 text-amber-900"
+              : "border-slate-200 bg-white text-slate-700"
+          }`}
+        >
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-semibold">
+              <span className="flex items-center gap-1.5">
+                <span className="material-symbols-outlined" style={{ fontSize: "17px" }}>
+                  {quota.is_limit_reached || quota.is_expired ? "warning" : "group"}
+                </span>
+                <span>
+                  {quota.plan_name || "Gói dịch vụ"} · Hạn mức sinh viên:{" "}
+                  <strong>
+                    {Number(quota.active_students).toLocaleString("vi-VN")} /{" "}
+                    {Number(quota.student_limit).toLocaleString("vi-VN")}
+                  </strong>{" "}
+                  ({quota.student_usage_percent}%)
+                </span>
+              </span>
+              <span className="text-xs font-bold">
+                {quota.is_expired
+                  ? "Gói dịch vụ đã hết hạn"
+                  : quota.is_limit_reached
+                  ? "Đã đạt giới hạn (còn 0 suất). Vui lòng nâng cấp gói để thêm sinh viên."
+                  : `Còn lại ${Number(quota.remaining_student_slots).toLocaleString("vi-VN")} suất`}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-slate-200/70 overflow-hidden mt-1.5">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  quota.is_limit_reached || quota.is_expired
+                    ? "bg-rose-500"
+                    : quota.student_usage_percent >= 80
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
+                }`}
+                style={{ width: `${quota.student_usage_percent}%` }}
+              />
+            </div>
+          </div>
+
+          <Link
+            to="/admin/profile"
+            className={`shrink-0 inline-flex items-center gap-1 px-3 h-8 rounded-lg text-xs font-bold transition no-underline ${
+              quota.is_limit_reached || quota.is_expired
+                ? "bg-rose-600 hover:bg-rose-700 text-white"
+                : "bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200"
+            }`}
+          >
+            <span>{quota.is_limit_reached || quota.is_expired ? "Nâng cấp gói ngay" : "Xem gói & nâng cấp"}</span>
+          </Link>
+        </div>
+      )}
 
       {/* Alert Notification */}
       {alertState && (
@@ -586,6 +653,13 @@ export default function UserManagementPage() {
                     <option value="admin">Quản trị viên (Admin)</option>
                   </select>
                 </div>
+                {createFormData.role === 'student' && (quota?.is_limit_reached || quota?.is_expired) && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 font-medium">
+                    {quota.is_expired
+                      ? "Gói dịch vụ của trường đã hết hạn. Không thể thêm sinh viên mới cho tới khi gia hạn."
+                      : `Trường đã đạt giới hạn ${quota.active_students}/${quota.student_limit} sinh viên của "${quota.plan_name}". Yêu cầu thêm sinh viên sẽ bị từ chối — bạn vẫn có thể thêm Giảng viên hoặc nâng cấp gói.`}
+                  </div>
+                )}
                 {createFormData.role === 'student' && (
                   <div>
                     <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Mã số sinh viên (MSSV)</label>

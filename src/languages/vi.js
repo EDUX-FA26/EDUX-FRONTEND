@@ -425,7 +425,7 @@ const vi = {
     },
     plans: {
       title: 'Quản lý Gói dịch vụ (Subscription Plans)',
-      subtitle: 'Cấu hình các gói dịch vụ SaaS, giá thuê theo tháng/năm và hạn mức tài nguyên.',
+      subtitle: 'Cấu hình các gói dịch vụ SaaS theo quy mô sinh viên và biểu phí theo tháng/năm.',
       btnCreate: 'Tạo gói dịch vụ mới',
     },
     refunds: {

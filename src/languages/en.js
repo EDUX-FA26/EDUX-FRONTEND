@@ -425,7 +425,7 @@ const en = {
     },
     plans: {
       title: 'Subscription Plans Management',
-      subtitle: 'Configure SaaS pricing tiers, monthly/annual rates, and resource quotas.',
+      subtitle: 'Configure SaaS pricing tiers, monthly/annual rates, and student capacity limits.',
       btnCreate: 'Create New SaaS Plan',
     },
     refunds: {

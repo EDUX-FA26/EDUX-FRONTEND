@@ -8,19 +8,14 @@ import {
   deletePlan,
 } from "../../services/platformApi";
 import {
-  Layers3,
   Plus,
   Edit3,
   Trash2,
   Check,
   X,
   RefreshCw,
-  HardDrive,
   Users,
-  Sparkles,
   Building,
-  CheckCircle2,
-  AlertCircle,
 } from "lucide-react";
 import EduxAlert from "../../components/common/EduxAlert";
 
@@ -32,22 +27,46 @@ function formatCurrency(value) {
   }).format(Number(value || 0));
 }
 
+const STANDARD_FEATURE_OPTIONS = [
+  "Quản lý giảng viên",
+  "Quản lý lớp học",
+  "Quản lý môn học",
+  "Quản lý đào tạo",
+  "Bài tập và kiểm tra",
+  "Báo cáo thống kê",
+  "Công cụ hỗ trợ học tập",
+];
+
+const LEGACY_FEATURE_LABELS = {
+  lms_core: "Quản lý đào tạo",
+  ai_advisory: "Công cụ hỗ trợ học tập",
+  plagiarism_check: "Bài tập và kiểm tra",
+  custom_domain: "Tên miền riêng",
+  dedicated_support: "Hỗ trợ chuyên biệt",
+  ai_features: "Công cụ hỗ trợ học tập",
+  priority_support: "Hỗ trợ ưu tiên",
+};
+
+function normalizePlanFeatures(rawFeatures) {
+  if (Array.isArray(rawFeatures)) {
+    return rawFeatures.map((item) => String(item).trim()).filter(Boolean);
+  }
+  if (rawFeatures && typeof rawFeatures === "object") {
+    return Object.entries(rawFeatures)
+      .filter(([, enabled]) => Boolean(enabled))
+      .map(([key]) => LEGACY_FEATURE_LABELS[key] || key);
+  }
+  return [...STANDARD_FEATURE_OPTIONS];
+}
+
 const DEFAULT_PLAN_FORM = {
   id: "",
   name: "",
   description: "",
-  price_monthly: 1000000,
-  price_yearly: 10000000,
-  student_limit: 1000,
-  storage_limit_gb: 50,
-  ai_requests_limit: 5000,
-  features: {
-    lms_core: true,
-    ai_advisory: true,
-    plagiarism_check: false,
-    custom_domain: false,
-    dedicated_support: false,
-  },
+  price_monthly: 10000,
+  price_yearly: 100000,
+  student_limit: 500,
+  features: [...STANDARD_FEATURE_OPTIONS],
   is_active: true,
 };
 
@@ -81,23 +100,33 @@ export default function SubscriptionPlansPage() {
     loadPlans();
   }, [loadPlans]);
 
+  const toggleFeatureInForm = (formSetter, currentFeatures, featureLabel) => {
+    const list = Array.isArray(currentFeatures) ? currentFeatures : [];
+    const exists = list.includes(featureLabel);
+    const next = exists
+      ? list.filter((item) => item !== featureLabel)
+      : [...list, featureLabel];
+    formSetter((prev) => ({ ...prev, features: next }));
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     setCreateSubmitting(true);
     setMessage({ type: "", text: "" });
     try {
       await createPlan({
-        ...createForm,
         id: createForm.id.toLowerCase().trim().replace(/[^a-z0-9_-]/g, ""),
+        name: createForm.name.trim(),
+        description: createForm.description.trim(),
         price_monthly: Number(createForm.price_monthly),
         price_yearly: Number(createForm.price_yearly),
         student_limit: Number(createForm.student_limit),
-        storage_limit_gb: Number(createForm.storage_limit_gb),
-        ai_requests_limit: Number(createForm.ai_requests_limit),
+        features: createForm.features,
+        is_active: createForm.is_active,
       });
       setShowCreateModal(false);
       setCreateForm(DEFAULT_PLAN_FORM);
-      setMessage({ type: "success", text: "Đã tạo gói thuê SaaS mới thành công!" });
+      setMessage({ type: "success", text: "Đã tạo gói dịch vụ mới thành công!" });
       loadPlans();
     } catch (err) {
       setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi tạo gói thuê." });
@@ -113,13 +142,11 @@ export default function SubscriptionPlansPage() {
     setMessage({ type: "", text: "" });
     try {
       await updatePlan(editingPlan.id, {
-        name: editForm.name,
-        description: editForm.description,
+        name: editForm.name.trim(),
+        description: editForm.description.trim(),
         price_monthly: Number(editForm.price_monthly),
         price_yearly: Number(editForm.price_yearly),
         student_limit: Number(editForm.student_limit),
-        storage_limit_gb: Number(editForm.storage_limit_gb),
-        ai_requests_limit: Number(editForm.ai_requests_limit),
         features: editForm.features,
         is_active: editForm.is_active,
       });
@@ -169,7 +196,7 @@ export default function SubscriptionPlansPage() {
               Quản lý Gói dịch vụ (Subscription Plans)
             </h1>
             <p className="text-sm text-slate-700 font-medium mt-1 m-0">
-              Cấu hình các gói dịch vụ SaaS, giá thuê theo tháng/năm và hạn mức tài nguyên (sinh viên, dung lượng S3, yêu cầu AI).
+              Cấu hình gói dịch vụ SaaS theo quy mô sinh viên của từng trường, giá thuê theo tháng/năm và trạng thái mở bán.
             </p>
           </div>
           <button
@@ -226,7 +253,7 @@ export default function SubscriptionPlansPage() {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-2">
               {plans.map((p) => {
-                const features = typeof p.features === "object" && p.features !== null ? p.features : {};
+                const featureList = normalizePlanFeatures(p.features);
                 return (
                   <div
                     key={p.id}
@@ -243,7 +270,7 @@ export default function SubscriptionPlansPage() {
                             <span className="font-mono text-[11px] text-slate-400">({p.id})</span>
                           </div>
                           <p className="mt-1 text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                            {p.description || "Gói dịch vụ nền tảng EDUX."}
+                            {p.description || "Gói dịch vụ nền tảng EDUX theo quy mô sinh viên."}
                           </p>
                         </div>
                         <span
@@ -256,7 +283,7 @@ export default function SubscriptionPlansPage() {
                       </div>
 
                       {/* Pricing */}
-                      <div className="mt-2.5 rounded-xl bg-orange-50/40 border border-orange-100/60 py-2 px-3 space-y-1 text-xs">
+                      <div className="mt-3 rounded-xl bg-orange-50/50 border border-orange-100/80 py-2.5 px-3 space-y-1 text-xs">
                         <div className="flex items-baseline justify-between text-slate-600">
                           <span className="text-xs text-slate-500">Theo tháng:</span>
                           <span className="text-sm font-bold text-slate-900">{formatCurrency(p.price_monthly)}</span>
@@ -267,33 +294,19 @@ export default function SubscriptionPlansPage() {
                         </div>
                       </div>
 
-                      {/* Resource Quotas */}
-                      <div className="mt-2.5 space-y-1.5 text-xs text-slate-600">
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5">
-                            <Users className="h-3.5 w-3.5 text-[#f27024]" />
-                            Hạn mức sinh viên:
+                      {/* Student Quota & Active Schools */}
+                      <div className="mt-3 space-y-2 text-xs text-slate-600">
+                        <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 border border-slate-100">
+                          <span className="flex items-center gap-1.5 font-medium text-slate-700">
+                            <Users className="h-4 w-4 text-[#f27024]" />
+                            Quy mô quản lý tối đa:
                           </span>
-                          <strong className="text-slate-900">{Number(p.student_limit).toLocaleString("vi-VN")} SV</strong>
+                          <strong className="text-sm font-bold text-slate-900">
+                            {Number(p.student_limit).toLocaleString("vi-VN")} sinh viên
+                          </strong>
                         </div>
 
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5">
-                            <HardDrive className="h-3.5 w-3.5 text-amber-500" />
-                            Dung lượng lưu trữ:
-                          </span>
-                          <strong className="text-slate-900">{p.storage_limit_gb} GB</strong>
-                        </div>
-
-                        <div className="flex items-center justify-between">
-                          <span className="flex items-center gap-1.5">
-                            <Sparkles className="h-3.5 w-3.5 text-[#f27024]" />
-                            Yêu cầu AI / tháng:
-                          </span>
-                          <strong className="text-slate-900">{Number(p.ai_requests_limit).toLocaleString("vi-VN")} lượt</strong>
-                        </div>
-
-                        <div className="flex items-center justify-between border-t border-slate-100 pt-1.5">
+                        <div className="flex items-center justify-between px-1">
                           <span className="flex items-center gap-1.5">
                             <Building className="h-3.5 w-3.5 text-emerald-500" />
                             Trường đang sử dụng:
@@ -302,19 +315,19 @@ export default function SubscriptionPlansPage() {
                         </div>
                       </div>
 
-                      {/* Features Badges */}
-                      <div className="mt-2.5 border-t border-slate-100 pt-2">
-                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Tính năng mở rộng</p>
-                        <div className="flex flex-wrap gap-1">
-                          {Object.entries(features).map(([key, val]) => (
+                      {/* Core Training Features */}
+                      <div className="mt-3 border-t border-slate-100 pt-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
+                          Chức năng đào tạo đi kèm
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {featureList.map((featureLabel) => (
                             <span
-                              key={key}
-                              className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium flex items-center gap-1 ${
-                                val ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-400 line-through"
-                              }`}
+                              key={featureLabel}
+                              className="rounded-md px-2 py-0.5 text-[11px] font-medium flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-100"
                             >
-                              {val ? <Check className="h-2.5 w-2.5 text-emerald-600" /> : <X className="h-2.5 w-2.5" />}
-                              {key}
+                              <Check className="h-3 w-3 text-emerald-600 shrink-0" />
+                              {featureLabel}
                             </span>
                           ))}
                         </div>
@@ -340,7 +353,7 @@ export default function SubscriptionPlansPage() {
                             setEditingPlan(p);
                             setEditForm({
                               ...p,
-                              features: typeof p.features === "object" && p.features !== null ? p.features : {},
+                              features: normalizePlanFeatures(p.features),
                             });
                           }}
                           className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-[#f27024] transition"
@@ -375,7 +388,7 @@ export default function SubscriptionPlansPage() {
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
                   <h2 className="text-lg font-bold text-slate-900">Tạo gói dịch vụ SaaS mới</h2>
-                  <p className="text-xs text-slate-500">Gói mới sẽ hiển thị trên trang đăng ký trường và bảng giá hệ thống.</p>
+                  <p className="text-xs text-slate-500">Thiết lập đơn giá và hạn mức sinh viên tối đa cho từng trường.</p>
                 </div>
                 <button
                   type="button"
@@ -393,7 +406,7 @@ export default function SubscriptionPlansPage() {
                     <input
                       type="text"
                       required
-                      placeholder="enterprise, basic_plus..."
+                      placeholder="demo_10, enterprise..."
                       value={createForm.id}
                       onChange={(e) => setCreateForm({ ...createForm, id: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-mono text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
@@ -405,7 +418,7 @@ export default function SubscriptionPlansPage() {
                     <input
                       type="text"
                       required
-                      placeholder="Gói Doanh nghiệp, Gói Nâng cao..."
+                      placeholder="Gói Cơ Bản, Gói Tiêu Chuẩn..."
                       value={createForm.name}
                       onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
@@ -414,24 +427,24 @@ export default function SubscriptionPlansPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Mô tả ngắn về gói</label>
+                  <label className="block text-xs font-semibold text-slate-700">Mô tả quy mô trường phù hợp</label>
                   <textarea
                     rows="2"
-                    placeholder="Mô tả đối tượng phù hợp và lợi ích của gói…"
+                    placeholder="Ví dụ: Trường và trung tâm quy mô nhỏ (tối đa 500 sinh viên)…"
                     value={createForm.description}
                     onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-orange-50/40 p-3 rounded-xl border border-orange-100/60">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-orange-50/40 p-3 rounded-xl border border-orange-100/60">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Giá theo tháng (VND)</label>
                     <input
                       type="number"
                       required
                       min="0"
-                      step="10000"
+                      step="1000"
                       value={createForm.price_monthly}
                       onChange={(e) => setCreateForm({ ...createForm, price_monthly: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-semibold text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
@@ -444,71 +457,43 @@ export default function SubscriptionPlansPage() {
                       type="number"
                       required
                       min="0"
-                      step="50000"
+                      step="1000"
                       value={createForm.price_yearly}
                       onChange={(e) => setCreateForm({ ...createForm, price_yearly: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-semibold text-sm text-[#f27024] focus:border-[#f27024] focus:outline-hidden"
                     />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">Giới hạn Sinh viên</label>
-                    <input
-                      type="number"
-                      required
-                      min="10"
-                      value={createForm.student_limit}
-                      onChange={(e) => setCreateForm({ ...createForm, student_limit: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
-                    />
-                  </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Dung lượng S3 (GB)</label>
+                    <label className="block text-xs font-semibold text-slate-700">Hạn mức sinh viên / trường</label>
                     <input
                       type="number"
                       required
                       min="1"
-                      value={createForm.storage_limit_gb}
-                      onChange={(e) => setCreateForm({ ...createForm, storage_limit_gb: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">Yêu cầu AI / tháng</label>
-                    <input
-                      type="number"
-                      required
-                      min="100"
-                      value={createForm.ai_requests_limit}
-                      onChange={(e) => setCreateForm({ ...createForm, ai_requests_limit: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
+                      value={createForm.student_limit}
+                      onChange={(e) => setCreateForm({ ...createForm, student_limit: e.target.value })}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-bold text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
                     />
                   </div>
                 </div>
 
                 <div className="border-t border-slate-100 pt-3">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Bật/Tắt tính năng trong gói</label>
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    {Object.entries(createForm.features).map(([key, val]) => (
-                      <label key={key} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 hover:bg-slate-50 cursor-pointer">
-                        <input
-                          type="checkbox"
-                          checked={val}
-                          onChange={(e) =>
-                            setCreateForm({
-                              ...createForm,
-                              features: { ...createForm.features, [key]: e.target.checked },
-                            })
-                          }
-                          className="rounded text-[#f27024] focus:ring-[#f27024]"
-                        />
-                        <span className="font-medium text-slate-800">{key}</span>
-                      </label>
-                    ))}
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Chức năng đào tạo đi kèm trong gói</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {STANDARD_FEATURE_OPTIONS.map((featureLabel) => {
+                      const checked = (createForm.features || []).includes(featureLabel);
+                      return (
+                        <label key={featureLabel} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 hover:bg-slate-50 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleFeatureInForm(setCreateForm, createForm.features, featureLabel)}
+                            className="rounded text-[#f27024] focus:ring-[#f27024]"
+                          />
+                          <span className="font-medium text-slate-800">{featureLabel}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                 </div>
 
@@ -543,7 +528,7 @@ export default function SubscriptionPlansPage() {
                 <div>
                   <h2 className="text-lg font-bold text-slate-900">Chỉnh sửa gói: {editingPlan.name}</h2>
                   <p className="text-xs text-slate-500">
-                    Mã định danh: <code>{editingPlan.id}</code> (Giá mới áp dụng cho các đăng ký mới, bảo toàn giá cũ của các trường đang hoạt động).
+                    Mã định danh: <code>{editingPlan.id}</code> (Thay đổi giá áp dụng cho đăng ký mới và gia hạn/nâng cấp kế tiếp).
                   </p>
                 </div>
                 <button
@@ -568,7 +553,7 @@ export default function SubscriptionPlansPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Mô tả gói</label>
+                  <label className="block text-xs font-semibold text-slate-700">Mô tả quy mô trường</label>
                   <textarea
                     rows="2"
                     value={editForm.description}
@@ -577,14 +562,14 @@ export default function SubscriptionPlansPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-orange-50/40 p-3 rounded-xl border border-orange-100/60">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-orange-50/40 p-3 rounded-xl border border-orange-100/60">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700">Giá theo tháng (VND)</label>
                     <input
                       type="number"
                       required
                       min="0"
-                      step="10000"
+                      step="1000"
                       value={editForm.price_monthly}
                       onChange={(e) => setEditForm({ ...editForm, price_monthly: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-semibold text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
@@ -597,49 +582,43 @@ export default function SubscriptionPlansPage() {
                       type="number"
                       required
                       min="0"
-                      step="50000"
+                      step="1000"
                       value={editForm.price_yearly}
                       onChange={(e) => setEditForm({ ...editForm, price_yearly: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-semibold text-sm text-[#f27024] focus:border-[#f27024] focus:outline-hidden"
                     />
                   </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">Giới hạn Sinh viên</label>
-                    <input
-                      type="number"
-                      required
-                      min="10"
-                      value={editForm.student_limit}
-                      onChange={(e) => setEditForm({ ...editForm, student_limit: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
-                    />
-                  </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Dung lượng S3 (GB)</label>
+                    <label className="block text-xs font-semibold text-slate-700">Hạn mức sinh viên / trường</label>
                     <input
                       type="number"
                       required
                       min="1"
-                      value={editForm.storage_limit_gb}
-                      onChange={(e) => setEditForm({ ...editForm, storage_limit_gb: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
+                      value={editForm.student_limit}
+                      onChange={(e) => setEditForm({ ...editForm, student_limit: e.target.value })}
+                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 font-bold text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
                     />
                   </div>
+                </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700">Yêu cầu AI / tháng</label>
-                    <input
-                      type="number"
-                      required
-                      min="100"
-                      value={editForm.ai_requests_limit}
-                      onChange={(e) => setEditForm({ ...editForm, ai_requests_limit: e.target.value })}
-                      className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
-                    />
+                <div className="border-t border-slate-100 pt-3">
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Chức năng đào tạo đi kèm trong gói</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                    {STANDARD_FEATURE_OPTIONS.map((featureLabel) => {
+                      const checked = (editForm.features || []).includes(featureLabel);
+                      return (
+                        <label key={featureLabel} className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white p-2 hover:bg-slate-50 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleFeatureInForm(setEditForm, editForm.features, featureLabel)}
+                            className="rounded text-[#f27024] focus:ring-[#f27024]"
+                          />
+                          <span className="font-medium text-slate-800">{featureLabel}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                 </div>
 

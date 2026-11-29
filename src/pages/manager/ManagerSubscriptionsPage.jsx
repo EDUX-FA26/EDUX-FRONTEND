@@ -198,6 +198,7 @@ export default function ManagerSubscriptionsPage() {
                 <tr>
                   <th className="py-3 px-4">Trường học</th>
                   <th className="py-3 px-4 whitespace-nowrap">Gói dịch vụ</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Mức sử dụng SV</th>
                   <th className="py-3 px-4 whitespace-nowrap">Chu kỳ</th>
                   <th className="py-3 px-4 whitespace-nowrap">Giá chốt hợp đồng</th>
                   <th className="py-3 px-4 whitespace-nowrap">Thời hạn thuê</th>
@@ -209,19 +210,24 @@ export default function ManagerSubscriptionsPage() {
               <tbody className="divide-y divide-[#f5ebe1] text-[#1f1b17]">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-[#8c7166]">
+                    <td colSpan={9} className="py-10 text-center text-[#8c7166]">
                       Đang tải danh sách hợp đồng...
                     </td>
                   </tr>
                 ) : contracts.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="py-10 text-center text-[#8c7166]">
+                    <td colSpan={9} className="py-10 text-center text-[#8c7166]">
                       Không tìm thấy hợp đồng nào phù hợp.
                     </td>
                   </tr>
                 ) : (
                   contracts.map((sub) => {
                     const remaining = calculateDaysRemaining(sub.end_date);
+                    const activeStudents = Number(sub.active_students || 0);
+                    const studentLimit = sub.student_limit !== null && sub.student_limit !== undefined ? Number(sub.student_limit) : null;
+                    const usagePct = studentLimit && studentLimit > 0 ? Math.min(100, Math.round((activeStudents / studentLimit) * 100)) : 0;
+                    const isAtLimit = studentLimit !== null && activeStudents >= studentLimit;
+                    const barColor = isAtLimit ? "bg-rose-500" : usagePct >= 80 ? "bg-amber-500" : "bg-emerald-500";
                     return (
                       <tr key={sub.id} className="hover:bg-[#fff8f5] transition-colors">
                         {/* School */}
@@ -239,8 +245,29 @@ export default function ManagerSubscriptionsPage() {
                         {/* Plan */}
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <span className="inline-flex items-center rounded-md bg-[#fff8f5] border border-[#ffdbcc] px-2 py-1 text-xs font-semibold text-[#f27024]">
-                            {sub.plan_name || "Gói tiêu chuẩn"}
+                            {sub.plan_name || "Gói Cơ Bản"}
                           </span>
+                        </td>
+
+                        {/* Student Quota Usage */}
+                        <td className="py-3.5 px-4 whitespace-nowrap min-w-[155px]">
+                          <div className="space-y-1">
+                            <div className="flex items-center justify-between text-xs gap-2">
+                              <span className={`font-bold ${isAtLimit ? "text-rose-600" : "text-[#1f1b17]"}`}>
+                                {activeStudents.toLocaleString("vi-VN")} / {studentLimit !== null ? studentLimit.toLocaleString("vi-VN") : "∞"} SV
+                              </span>
+                              {studentLimit !== null && (
+                                <span className={`text-[11px] font-semibold ${isAtLimit ? "text-rose-600" : "text-[#8c7166]"}`}>
+                                  {usagePct}%
+                                </span>
+                              )}
+                            </div>
+                            {studentLimit !== null && (
+                              <div className="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
+                                <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${usagePct}%` }} />
+                              </div>
+                            )}
+                          </div>
                         </td>
 
                         {/* Cycle */}
