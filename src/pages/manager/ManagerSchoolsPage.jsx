@@ -15,11 +15,11 @@ import {
   CheckCircle2,
   RefreshCw,
   Eye,
-  Info,
   RotateCcw,
 } from "lucide-react";
 import ManagerLayout from "../../components/platform/ManagerLayout";
 import EduxAlert from "../../components/common/EduxAlert";
+import { useLanguage } from "../../contexts/LanguageContext";
 import {
   getSchools,
   createSchool,
@@ -32,6 +32,9 @@ import {
 } from "../../services/platformApi";
 
 export default function ManagerSchoolsPage() {
+  const { lang, t } = useLanguage();
+  const p = t.manager.schoolPage;
+  const common = t.superadmin.refunds;
   const [schools, setSchools] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [search, setSearch] = useState("");
@@ -62,7 +65,7 @@ export default function ManagerSchoolsPage() {
       setSchools(res.data.items || []);
       setPagination(res.data.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
     } catch (err) {
-      setError(err.response?.data?.message || "Không thể tải danh sách trường.");
+      setError(err.response?.data?.message || p.loadError);
     } finally {
       setLoading(false);
     }
@@ -89,19 +92,19 @@ export default function ManagerSchoolsPage() {
     try {
       const res = await createSchool();
       const school = res.data;
-      setSuccessMsg(`Khởi tạo tenant trống thành công! Mã trường: ${school.code || school.id}`);
+      setSuccessMsg(p.created(school.code || school.id));
       loadSchools(1, search, statusFilter);
       // Automatically open invite modal for the new tenant
       setInviteModal({
         open: true,
         schoolId: school.id,
-        schoolName: school.name || "Tenant mới tạo",
+        schoolName: school.name || p.newTenant,
         schoolCode: school.code,
       });
       setInviteResult(null);
       setInviteEmail("");
     } catch (err) {
-      setError(err.response?.data?.message || "Không thể tạo tenant mới.");
+      setError(err.response?.data?.message || p.createError);
     }
   };
 
@@ -112,9 +115,9 @@ export default function ManagerSchoolsPage() {
     try {
       const res = await inviteSchoolAdmin(inviteModal.schoolId, inviteEmail);
       setInviteResult(res.data);
-      setSuccessMsg(`Đã tạo liên kết bàn giao cho email: ${inviteEmail}`);
+      setSuccessMsg(p.invited(inviteEmail));
     } catch (err) {
-      setError(err.response?.data?.message || "Không thể tạo lời mời.");
+      setError(err.response?.data?.message || p.inviteError);
     } finally {
       setInviting(false);
     }
@@ -126,24 +129,24 @@ export default function ManagerSchoolsPage() {
     try {
       if (statusModal.action === "lock") {
         await lockSchool(statusModal.schoolId, statusModal.reason);
-        setSuccessMsg(`Đã khóa trường "${statusModal.schoolName}" thành công.`);
+        setSuccessMsg(p.actionDone(p.lock, statusModal.schoolName));
       } else if (statusModal.action === "unlock") {
         await unlockSchool(statusModal.schoolId);
-        setSuccessMsg(`Đã mở khóa trường "${statusModal.schoolName}" thành công.`);
+        setSuccessMsg(p.actionDone(p.unlock, statusModal.schoolName));
       } else if (statusModal.action === "suspend") {
         await suspendSchool(statusModal.schoolId, statusModal.reason);
-        setSuccessMsg(`Đã đình chỉ trường "${statusModal.schoolName}".`);
+        setSuccessMsg(p.actionDone(p.suspend, statusModal.schoolName));
       } else if (statusModal.action === "restore") {
         await unsuspendSchool(statusModal.schoolId);
-        setSuccessMsg(`Đã khôi phục trường "${statusModal.schoolName}".`);
+        setSuccessMsg(p.actionDone(p.restore, statusModal.schoolName));
       } else if (statusModal.action === "delete") {
         await deleteSchool(statusModal.schoolId);
-        setSuccessMsg(`Đã xóa mềm trường "${statusModal.schoolName}".`);
+        setSuccessMsg(p.actionDone(p.delete, statusModal.schoolName));
       }
       setStatusModal({ open: false, schoolId: null, action: null, schoolName: "", reason: "" });
       loadSchools(pagination.page, search, statusFilter);
     } catch (err) {
-      setError(err.response?.data?.message || "Thao tác không thành công.");
+      setError(err.response?.data?.message || p.actionError);
     } finally {
       setProcessingStatus(false);
     }
@@ -151,15 +154,15 @@ export default function ManagerSchoolsPage() {
 
   return (
     <ManagerLayout>
-      <div className="w-full max-w-[1600px] mx-auto min-w-0 h-[calc(100vh-var(--dashboard-header-height,64px))] overflow-hidden flex flex-col px-4 sm:px-5 lg:px-6 xl:px-8 pt-4 pb-4 box-border animate-fade-in">
+      <div className="w-full max-w-[1600px] mx-auto min-w-0 h-full overflow-y-auto overflow-x-hidden flex flex-col px-3 sm:px-5 lg:px-6 xl:px-8 pt-4 pb-4 box-border animate-fade-in">
         {/* Header */}
         <div className="shrink-0 bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-5 py-4 shadow-xs mb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 m-0">
-              Quản lý Cơ sở Trường học (Tenants)
+              {p.title}
             </h1>
             <p className="text-sm text-slate-700 font-medium mt-1 m-0">
-              Quản lý vòng đời các trường học trên nền tảng EDUX: khởi tạo tenant, bàn giao School Admin và điều khiển trạng thái vận hành.
+              {p.subtitle}
             </p>
           </div>
 
@@ -170,7 +173,7 @@ export default function ManagerSchoolsPage() {
               className="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold shadow-xs transition inline-flex items-center gap-2 cursor-pointer"
             >
               <PlusCircle className="h-4 w-4" />
-              <span>+ Tạo Tenant trường mới</span>
+              <span>+ {p.create}</span>
             </button>
             <button
               type="button"
@@ -179,7 +182,7 @@ export default function ManagerSchoolsPage() {
               className="h-10 px-3.5 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs sm:text-sm font-semibold text-slate-800 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-[#EA580C]" : ""}`} />
-              <span>Làm mới</span>
+              <span>{common.refresh}</span>
             </button>
           </div>
         </div>
@@ -205,23 +208,15 @@ export default function ManagerSchoolsPage() {
           </div>
         )}
 
-        {/* Note banner */}
-        <div className="shrink-0 mb-3 flex items-start gap-2.5 rounded-xl border border-[#ffdbcc] bg-[#fff8f5] py-2 px-3.5 text-xs text-[#1f1b17]">
-          <Info className="h-4 w-4 shrink-0 text-[#f27024] mt-0.5" />
-          <span>
-            <strong>Quy chuẩn bảo mật Multi-Tenant:</strong> Manager không được chỉnh sửa tên/logo trường hoặc xem dữ liệu học vụ riêng tư. Tên và hồ sơ trường do School Admin tự thiết lập trong luồng Onboarding hoặc School Settings.
-          </span>
-        </div>
-
         {/* Card Container: Filter + Table */}
-        <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden shadow-xs">
+        <div className="flex-1 min-h-[260px] bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden shadow-xs">
           {/* Filter and Search Bar */}
           <div className="shrink-0 p-3.5 border-b border-slate-100 flex flex-wrap items-center gap-2.5">
             <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-[180px] sm:min-w-[200px]">
               <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
-                placeholder="Tìm kiếm theo tên trường, mã trường, slug..."
+                placeholder={p.search}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 text-xs shadow-xs focus:border-[#f27024] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#f27024] text-slate-800 placeholder-slate-400"
@@ -234,12 +229,12 @@ export default function ManagerSchoolsPage() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="h-9 w-44 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-xs focus:border-[#f27024] focus:outline-none"
               >
-                <option value="">Tất cả trạng thái</option>
-                <option value="active">Hoạt động (Active)</option>
-                <option value="pending_setup">Chờ thiết lập (Pending Setup)</option>
-                <option value="locked">Bị khóa (Locked)</option>
-                <option value="suspended">Đình chỉ (Suspended)</option>
-                <option value="deleted">Đã xóa mềm (Deleted)</option>
+                <option value="">{common.txAll}</option>
+                <option value="active">{p.active}</option>
+                <option value="pending_setup">{p.pending}</option>
+                <option value="locked">{p.locked}</option>
+                <option value="suspended">{p.suspended}</option>
+                <option value="deleted">{p.deleted}</option>
               </select>
             </div>
 
@@ -247,38 +242,38 @@ export default function ManagerSchoolsPage() {
               type="button"
               onClick={handleClearFilter}
               className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer"
-              title="Xóa bộ lọc"
+              title={common.clear}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Xóa lọc
+              {common.clear}
             </button>
           </div>
 
           {/* Schools Table: Scrollable independently */}
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[850px] text-left text-sm">
               <thead className="sticky top-0 bg-[#fff8f5] z-10 text-xs font-bold text-[#8c7166] uppercase tracking-wider border-b border-[#f5ebe1]">
                 <tr>
-                  <th className="py-3 px-4">Trường học</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Mã Tenant</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Nguồn đăng ký</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Gói dịch vụ</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Thành viên</th>
-                  <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
-                  <th className="py-3 px-4 text-right whitespace-nowrap">Thao tác Vận hành</th>
+                  <th className="py-3 px-4">{common.txSchool}</th>
+                  <th className="py-3 px-4 whitespace-nowrap">{p.tenant}</th>
+                  <th className="py-3 px-4 whitespace-nowrap">{p.source}</th>
+                  <th className="py-3 px-4 whitespace-nowrap">{common.txPlan}</th>
+                  <th className="py-3 px-4 whitespace-nowrap">{p.members}</th>
+                  <th className="py-3 px-4 whitespace-nowrap">{common.status}</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">{p.operations}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f5ebe1] text-[#1f1b17]">
                 {loading ? (
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-[#8c7166]">
-                      Đang tải danh sách trường...
+                      {p.loading}
                     </td>
                   </tr>
                 ) : schools.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="py-10 text-center text-[#8c7166]">
-                      Không tìm thấy trường nào phù hợp.
+                      {p.empty}
                     </td>
                   </tr>
                 ) : (
@@ -294,13 +289,13 @@ export default function ManagerSchoolsPage() {
                             </div>
                             <div className="min-w-0">
                               <p className="font-semibold text-[#1f1b17] leading-tight truncate max-w-[200px]">
-                                {school.name || <span className="italic text-[#8c7166]">Chưa đặt tên</span>}
+                                {school.name || <span className="italic text-[#8c7166]">{p.unnamed}</span>}
                               </p>
                               {school.display_name && school.display_name !== school.name && (
                                 <p className="text-xs text-[#545f73] mt-0.5 truncate max-w-[200px]">{school.display_name}</p>
                               )}
                               <p className="text-[11px] text-[#8c7166] mt-0.5 whitespace-nowrap">
-                                Tạo: {new Date(school.created_at).toLocaleDateString("vi-VN")}
+                                {p.createdAt} {new Date(school.created_at).toLocaleDateString(lang === "en" ? "en-US" : "vi-VN")}
                               </p>
                             </div>
                           </div>
@@ -315,11 +310,11 @@ export default function ManagerSchoolsPage() {
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           {isSelfRegistered ? (
                             <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 border border-emerald-200">
-                              Tự đăng ký
+                              {p.self}
                             </span>
                           ) : (
                             <span className="inline-flex items-center rounded-full bg-[#fff8f5] border border-[#ffdbcc] px-2.5 py-0.5 text-xs font-semibold text-[#f27024]">
-                              Manager khởi tạo
+                              {p.managerCreated}
                             </span>
                           )}
                         </td>
@@ -328,11 +323,11 @@ export default function ManagerSchoolsPage() {
                         <td className="py-3.5 px-4 whitespace-nowrap">
                           <div>
                             <span className="font-medium text-[#1f1b17]">
-                              {school.plan_name || <span className="text-[#8c7166]">Chưa kích hoạt</span>}
+                              {school.plan_name || <span className="text-[#8c7166]">{p.notActive}</span>}
                             </span>
                             {school.subscription_end_date && (
                               <p className="text-[11px] text-[#545f73] mt-0.5">
-                                Hết hạn: {new Date(school.subscription_end_date).toLocaleDateString("vi-VN")}
+                                {p.expiry} {new Date(school.subscription_end_date).toLocaleDateString(lang === "en" ? "en-US" : "vi-VN")}
                               </p>
                             )}
                           </div>
@@ -340,7 +335,7 @@ export default function ManagerSchoolsPage() {
 
                         {/* Members */}
                         <td className="py-3.5 px-4 text-xs text-[#545f73] whitespace-nowrap">
-                          <div><strong>{school.total_members ?? 0}</strong> thành viên</div>
+                          <div><strong>{school.total_members ?? 0}</strong> {p.membersUnit}</div>
                           <div className="text-[11px] text-[#8c7166] mt-0.5">
                             {school.admin_count ?? 0} admin • {school.lecturer_count ?? 0} gv • {school.student_count ?? 0} sv
                           </div>
@@ -362,13 +357,15 @@ export default function ManagerSchoolsPage() {
                             }`}
                           >
                             {school.status === "active"
-                              ? "Hoạt động"
+                              ? p.active
                               : school.status === "pending_setup"
-                              ? "Chờ thiết lập"
+                              ? p.pending
                               : school.status === "locked"
-                              ? "Bị khóa"
+                              ? p.locked
                               : school.status === "suspended"
-                              ? "Đình chỉ"
+                              ? p.suspended
+                              : school.status === "deleted"
+                              ? p.deleted
                               : school.status}
                           </span>
                         </td>
@@ -389,7 +386,7 @@ export default function ManagerSchoolsPage() {
                                 setInviteEmail("");
                               }}
                               className="rounded-lg p-1.5 text-[#f27024] hover:bg-[#fff8f5] transition"
-                              title="Mời School Admin"
+                              title={p.invite}
                             >
                               <Mail className="h-4 w-4" />
                             </button>
@@ -407,7 +404,7 @@ export default function ManagerSchoolsPage() {
                                   })
                                 }
                                 className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 transition"
-                                title="Mở khóa trường"
+                                title={p.unlock}
                               >
                                 <Unlock className="h-4 w-4" />
                               </button>
@@ -423,7 +420,7 @@ export default function ManagerSchoolsPage() {
                                   })
                                 }
                                 className="rounded-lg p-1.5 text-amber-600 hover:bg-amber-50 transition"
-                                title="Khóa trường tạm thời"
+                                title={p.lock}
                               >
                                 <Lock className="h-4 w-4" />
                               </button>
@@ -442,7 +439,7 @@ export default function ManagerSchoolsPage() {
                                   })
                                 }
                                 className="rounded-lg p-1.5 text-indigo-600 hover:bg-indigo-50 transition"
-                                title="Khôi phục trường sau đình chỉ"
+                                title={p.restore}
                               >
                                 <Play className="h-4 w-4" />
                               </button>
@@ -458,7 +455,7 @@ export default function ManagerSchoolsPage() {
                                   })
                                 }
                                 className="rounded-lg p-1.5 text-purple-600 hover:bg-purple-50 transition"
-                                title="Đình chỉ trường"
+                                title={p.suspend}
                               >
                                 <AlertTriangle className="h-4 w-4" />
                               </button>
@@ -476,7 +473,7 @@ export default function ManagerSchoolsPage() {
                                 })
                               }
                               className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-50 transition"
-                              title="Xóa mềm trường"
+                              title={p.delete}
                             >
                               <Trash2 className="h-4 w-4" />
                             </button>
@@ -494,7 +491,7 @@ export default function ManagerSchoolsPage() {
           {pagination.totalPages > 1 && (
             <div className="shrink-0 flex items-center justify-between border-t border-[#f5ebe1] bg-[#fff8f5] px-4 py-2.5">
               <span className="text-xs text-[#545f73]">
-                Hiển thị trang {pagination.page} / {pagination.totalPages} (Tổng {pagination.total} trường)
+                {common.page} {pagination.page} / {pagination.totalPages} ({common.total} {pagination.total})
               </span>
               <div className="flex items-center gap-1">
                 <button
@@ -502,14 +499,14 @@ export default function ManagerSchoolsPage() {
                   onClick={() => loadSchools(pagination.page - 1, search, statusFilter)}
                   className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-1.5 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                 >
-                  Trước
+                  {t.manager.paymentPage.previous}
                 </button>
                 <button
                   disabled={pagination.page >= pagination.totalPages}
                   onClick={() => loadSchools(pagination.page + 1, search, statusFilter)}
                   className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-1.5 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                 >
-                  Sau
+                  {t.manager.paymentPage.next}
                 </button>
               </div>
             </div>
@@ -523,7 +520,7 @@ export default function ManagerSchoolsPage() {
               <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
                 <div className="flex items-center justify-between border-b border-[#f5ebe1] pb-3">
                   <h3 className="text-base font-bold text-[#1f1b17]">
-                    Mời School Admin: {inviteModal.schoolName}
+                    {p.invite}: {inviteModal.schoolName}
                   </h3>
                   <button
                     onClick={() => setInviteModal({ open: false, schoolId: null, schoolName: "", schoolCode: "" })}
@@ -536,8 +533,8 @@ export default function ManagerSchoolsPage() {
                 {inviteResult ? (
                   <div className="mt-4 space-y-3">
                     <div className="rounded-xl bg-emerald-50 p-4 border border-emerald-200 text-sm text-emerald-800">
-                      <p className="font-semibold">Đã tạo liên kết bàn giao thành công!</p>
-                      <p className="text-xs mt-1">Gửi liên kết onboarding cho đại diện trường:</p>
+                      <p className="font-semibold">{p.inviteCreated}</p>
+                      <p className="text-xs mt-1">{p.sendLink}</p>
                     </div>
                     <div className="flex items-center gap-2">
                       <input
@@ -548,28 +545,28 @@ export default function ManagerSchoolsPage() {
                       <button
                         onClick={() => {
                           navigator.clipboard.writeText(`${window.location.origin}${inviteResult.inviteUrl}`);
-                          alert("Đã sao chép liên kết bàn giao!");
+                          alert(p.copied);
                         }}
                         className="rounded-lg bg-[#f27024] px-3 py-2 text-xs font-semibold text-white hover:bg-[#d95c14] whitespace-nowrap cursor-pointer"
                       >
-                        Sao chép
+                        {p.copy}
                       </button>
                     </div>
                     <button
                       onClick={() => setInviteModal({ open: false, schoolId: null, schoolName: "", schoolCode: "" })}
                       className="w-full mt-2 rounded-lg border border-[#f5ebe1] bg-white py-2 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] cursor-pointer"
                     >
-                      Đóng
+                      {p.close}
                     </button>
                   </div>
                 ) : (
                   <form onSubmit={handleSendInvite} className="mt-4 space-y-4">
                     <p className="text-xs text-[#545f73]">
-                      Nhập email đại diện trường. Hệ thống sẽ sinh liên kết bàn giao để School Admin tự hoàn thiện tên, logo, thông tin trường và đặt mật khẩu đăng nhập.
+                      {p.inviteHelp}
                     </p>
                     <div>
                       <label className="block text-xs font-semibold text-[#1f1b17] mb-1">
-                        Email School Admin nhận bàn giao
+                        {p.inviteEmail}
                       </label>
                       <input
                         type="email"
@@ -586,14 +583,14 @@ export default function ManagerSchoolsPage() {
                         onClick={() => setInviteModal({ open: false, schoolId: null, schoolName: "", schoolCode: "" })}
                         className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-2 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] cursor-pointer"
                       >
-                        Hủy
+                        {p.cancel}
                       </button>
                       <button
                         type="submit"
                         disabled={inviting}
                         className="rounded-lg bg-[#f27024] px-4 py-2 text-xs font-semibold text-white hover:bg-[#d95c14] disabled:opacity-50 transition cursor-pointer"
                       >
-                        {inviting ? "Đang gửi…" : "Tạo & Gửi lời mời"}
+                        {inviting ? p.sending : p.sendInvite}
                       </button>
                     </div>
                   </form>
@@ -609,25 +606,21 @@ export default function ManagerSchoolsPage() {
             <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
               <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
                 <h3 className="text-base font-bold text-[#1f1b17]">
-                  {statusModal.action === "lock" && "Khóa trường tạm thời"}
-                  {statusModal.action === "unlock" && "Mở khóa trường"}
-                  {statusModal.action === "suspend" && "Đình chỉ hoạt động trường"}
-                  {statusModal.action === "restore" && "Khôi phục trường"}
-                  {statusModal.action === "delete" && "Xác nhận xóa mềm trường"}
+                  {({ lock: p.lock, unlock: p.unlock, suspend: p.suspend, restore: p.restore, delete: p.confirmDelete })[statusModal.action]}
                 </h3>
                 <p className="mt-1 text-xs text-[#545f73]">
-                  Trường: <strong>{statusModal.schoolName}</strong>
+                  {common.txSchool}: <strong>{statusModal.schoolName}</strong>
                 </p>
 
                 {(statusModal.action === "lock" || statusModal.action === "suspend") && (
                   <div className="mt-4">
                     <label className="block text-xs font-semibold text-[#1f1b17] mb-1">
-                      Lý do thao tác (bắt buộc)
+                      {p.reason}
                     </label>
                     <textarea
                       required
                       rows={3}
-                      placeholder="Nhập lý do khóa hoặc đình chỉ..."
+                      placeholder={p.reasonPlaceholder}
                       value={statusModal.reason}
                       onChange={(e) => setStatusModal({ ...statusModal, reason: e.target.value })}
                       className="w-full rounded-lg border border-[#f5ebe1] bg-white p-2.5 text-xs text-[#1f1b17] focus:border-[#f27024] focus:ring-1 focus:ring-[#f27024]"
@@ -637,9 +630,9 @@ export default function ManagerSchoolsPage() {
 
                 {statusModal.action === "delete" && (
                   <div className="mt-4 rounded-xl bg-rose-50 p-3.5 border border-rose-200 text-xs text-rose-800">
-                    <p className="font-semibold">Cảnh báo:</p>
+                    <p className="font-semibold">{p.warning}</p>
                     <p className="mt-1">
-                      Hành động này sẽ đánh dấu xóa mềm trường. Toàn bộ lịch sử học vụ và hợp đồng vẫn được lưu trữ để phục vụ đối soát.
+                      {p.deleteWarning}
                     </p>
                   </div>
                 )}
@@ -650,7 +643,7 @@ export default function ManagerSchoolsPage() {
                     onClick={() => setStatusModal({ open: false, schoolId: null, action: null, schoolName: "", reason: "" })}
                     className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-2 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] cursor-pointer"
                   >
-                    Hủy
+                    {p.cancel}
                   </button>
                   <button
                     type="button"
@@ -662,7 +655,7 @@ export default function ManagerSchoolsPage() {
                         : "bg-[#f27024] hover:bg-[#d95c14]"
                     }`}
                   >
-                    {processingStatus ? "Đang xử lý…" : "Xác nhận"}
+                    {processingStatus ? p.processing : p.confirm}
                   </button>
                 </div>
               </div>

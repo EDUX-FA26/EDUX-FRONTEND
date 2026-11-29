@@ -12,7 +12,8 @@ export default function RevenueChart({ months, lang, labels, loading }) {
   const [mode, setMode] = useState("column");
   const [selectedIndex, setSelectedIndex] = useState(months.length - 1);
   const locale = lang === "en" ? "en-US" : "vi-VN";
-  const selected = months[selectedIndex] || months[months.length - 1];
+  const effectiveIndex = selectedIndex >= 0 && selectedIndex < months.length ? selectedIndex : months.length - 1;
+  const selected = months[effectiveIndex];
   const money = (value) => new Intl.NumberFormat(locale, { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
 
   const plot = useMemo(() => makeRevenuePlot(months), [months]);
@@ -34,9 +35,10 @@ export default function RevenueChart({ months, lang, labels, loading }) {
             <span className="text-sm font-bold text-[#1f1b17]">{selected ? `${selected.label} ${selected.year}` : "—"}</span>
             <span className="text-lg font-black text-[#e45c15]">{money(selected?.revenue || 0)}</span>
             <span className="text-xs text-[#6b7280]">{selected?.transaction_count || 0} {labels.transactions}</span>
+            {selected?.detail && <span className="basis-full break-words text-xs text-[#6b7280]">{selected.detail}</span>}
           </div>
         </div>
-        <div className="flex max-w-full gap-1 rounded-xl border border-[#f5ebe1] bg-[#fff8f5] p-1" role="group" aria-label={labels.chartType}>
+        <div className="flex max-w-full flex-wrap gap-1 rounded-xl border border-[#f5ebe1] bg-[#fff8f5] p-1" role="group" aria-label={labels.chartType}>
           <button type="button" aria-pressed={mode === "column"} onClick={() => setMode("column")} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c] ${mode === "column" ? "bg-[#f27024] text-white" : "text-[#545f73] hover:bg-orange-100"}`}><BarChart3 className="h-4 w-4" aria-hidden="true" />{labels.tabColumns}</button>
           <button type="button" aria-pressed={mode === "area"} onClick={() => setMode("area")} className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#c2410c] ${mode === "area" ? "bg-[#f27024] text-white" : "text-[#545f73] hover:bg-orange-100"}`}><TrendingUp className="h-4 w-4" aria-hidden="true" />{labels.tabWave}</button>
         </div>
@@ -52,12 +54,12 @@ export default function RevenueChart({ months, lang, labels, loading }) {
                 <line x1={LEFT} x2={WIDTH - RIGHT} y1={tick.y} y2={tick.y} stroke={Math.abs(tick.value) < 0.00001 ? "#cbd5e1" : "#eaded6"} strokeDasharray={Math.abs(tick.value) < 0.00001 ? undefined : "4 5"} />
                 <text x={LEFT - 12} y={tick.y + 4} textAnchor="end" fill="#786b65" fontSize="11">{compactCurrency(tick.value, lang)}</text>
               </g>)}
-              {plot.points[selectedIndex] && <line x1={plot.points[selectedIndex].x} x2={plot.points[selectedIndex].x} y1={TOP} y2={BOTTOM} stroke="#fed7aa" strokeDasharray="3 5" />}
+              {plot.points[effectiveIndex] && <line x1={plot.points[effectiveIndex].x} x2={plot.points[effectiveIndex].x} y1={TOP} y2={BOTTOM} stroke="#fed7aa" strokeDasharray="3 5" />}
               {mode === "area" && <><path d={plot.area} fill="url(#revenue-chart-fill)" /><path d={plot.line} fill="none" stroke="#ea580c" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" /></>}
               {plot.points.map((point, index) => {
-                const active = index === selectedIndex;
+                const active = index === effectiveIndex;
                 const height = Math.abs(plot.baseline - point.y);
-                return <g key={point.key} role="button" tabIndex={0} aria-label={`${point.label} ${point.year}: ${money(point.value)}, ${point.transaction_count} ${labels.transactions}`} onPointerEnter={() => setSelectedIndex(index)} onFocus={() => setSelectedIndex(index)} onClick={(event) => activate(event, index)} onKeyDown={(event) => activate(event, index)} style={{ cursor: "pointer" }}>
+                return <g key={point.key} role="button" tabIndex={0} aria-label={`${point.label} ${point.year}: ${money(point.value)}, ${point.transaction_count} ${labels.transactions}${point.detail ? `, ${point.detail}` : ""}`} onPointerEnter={() => setSelectedIndex(index)} onFocus={() => setSelectedIndex(index)} onClick={(event) => activate(event, index)} onKeyDown={(event) => activate(event, index)} style={{ cursor: "pointer" }}>
                   <rect x={point.x - 29} y={TOP} width="58" height={BOTTOM - TOP} fill="transparent" />
                   {mode === "column" && height > 0 && <rect x={point.x - 17} y={Math.min(point.y, plot.baseline)} width="34" height={height} rx="6" fill={active ? "#ea580c" : "#fb923c"} />}
                   <circle cx={point.x} cy={point.y} r={active ? 6 : 4} fill="white" stroke={active ? "#c2410c" : "#f97316"} strokeWidth="2.5" />

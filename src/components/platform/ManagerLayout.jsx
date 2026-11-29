@@ -290,7 +290,7 @@ export default function ManagerLayout({ children }) {
                         animation: "pulse-ring 1.5s ease-in-out infinite",
                       }}
                     />
-                    Cổng Quản lý Vận hành (Manager)
+                    {lang === "en" ? "Operations Manager Portal" : "Cổng Quản lý Vận hành (Manager)"}
                   </div>
                 </div>
 
@@ -307,24 +307,24 @@ export default function ManagerLayout({ children }) {
                     type="search"
                     value={headerSearch}
                     onChange={(e) => setHeaderSearch(e.target.value)}
-                    placeholder="Nhập để lọc trường học, hợp đồng, giao dịch..."
+                    placeholder={lang === "en" ? "Search schools, subscriptions, transactions..." : "Nhập để lọc trường học, hợp đồng, giao dịch..."}
                     maxLength={100}
                   />
-                  <button className="dashboard-header-search__submit" type="submit" aria-label="Tìm kiếm">
+                  <button className="dashboard-header-search__submit" type="submit" aria-label={lang === "en" ? "Search" : "Tìm kiếm"}>
                     <FiSearch aria-hidden="true" />
                   </button>
                 </form>
 
                 {/* Settings + Notifications + User Menu */}
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-                  <SettingsToggle />
+                  <SettingsToggle localized />
 
                   {/* Notification Bell Button */}
                   <div ref={notifRef} style={{ position: "relative" }}>
                     <button
                       type="button"
                       onClick={toggleNotifications}
-                      aria-label="Thông báo"
+                      aria-label={lang === "en" ? "Notifications" : "Thông báo"}
                       aria-expanded={showNotifications}
                       style={{
                         position: "relative",
@@ -463,7 +463,7 @@ export default function ManagerLayout({ children }) {
                                   {notification.message}
                                 </span>
                                 <small style={{ color: "var(--color-ink-soft)", fontSize: 10, marginTop: 4, display: "block" }}>
-                                  {new Date(notification.created_at).toLocaleString("vi-VN")}
+                                  {new Date(notification.created_at).toLocaleString(lang === "en" ? "en-US" : "vi-VN")}
                                 </small>
                               </button>
                             ))
@@ -536,7 +536,7 @@ export default function ManagerLayout({ children }) {
                             fontFamily: "var(--font-mono)",
                           }}
                         >
-                          Quản lý Vận hành
+                          {lang === "en" ? "Operations Manager" : "Quản lý Vận hành"}
                         </p>
                       </div>
 
@@ -600,7 +600,7 @@ export default function ManagerLayout({ children }) {
                           >
                             {lang === "vi" ? "Cài đặt giao diện" : "Display Settings"}
                           </p>
-                          <SettingsToggle compact />
+                          <SettingsToggle compact localized />
                         </div>
 
                         {/* Logout button */}
@@ -634,7 +634,7 @@ export default function ManagerLayout({ children }) {
                             }}
                           >
                             <FiLogOut aria-hidden="true" />
-                            Đăng xuất
+                            {lang === "en" ? "Sign out" : "Đăng xuất"}
                           </button>
                         </div>
                       </div>

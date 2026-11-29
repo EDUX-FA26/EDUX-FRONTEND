@@ -10,13 +10,17 @@ import {
   Clock,
   ShieldCheck,
   Building2,
-  Lock,
 } from "lucide-react";
 import ManagerLayout from "../../components/platform/ManagerLayout";
 import EduxAlert from "../../components/common/EduxAlert";
 import { getTransactions, getRefunds } from "../../services/platformApi";
+import ManagerExportButton from "./ManagerExportButton";
+import { useLanguage } from "../../contexts/LanguageContext";
 
 export default function ManagerPaymentsPage() {
+  const { lang, t } = useLanguage();
+  const p = t.manager.paymentPage;
+  const tr = t.superadmin.refunds;
   const [activeTab, setActiveTab] = useState("transactions"); // "transactions" | "refunds"
 
   // Transactions state
@@ -48,7 +52,7 @@ export default function ManagerPaymentsPage() {
       setTransactions(res.data.items || []);
       setTxPagination(res.data.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
     } catch (err) {
-      setError(err.response?.data?.message || "Không thể tải lịch sử giao dịch.");
+      setError(err.response?.data?.message || p.loadTxError);
     } finally {
       setTxLoading(false);
     }
@@ -67,7 +71,7 @@ export default function ManagerPaymentsPage() {
       setRefunds(res.data.items || []);
       setRfPagination(res.data.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 });
     } catch (err) {
-      setError(err.response?.data?.message || "Không thể tải danh sách hoàn tiền.");
+      setError(err.response?.data?.message || p.loadRefundError);
     } finally {
       setRfLoading(false);
     }
@@ -108,15 +112,15 @@ export default function ManagerPaymentsPage() {
 
   return (
     <ManagerLayout>
-      <div className="w-full max-w-[1600px] mx-auto min-w-0 h-[calc(100vh-var(--dashboard-header-height,64px))] overflow-hidden flex flex-col px-4 sm:px-5 lg:px-6 xl:px-8 pt-4 pb-4 box-border animate-fade-in">
+      <div className="w-full max-w-[1600px] mx-auto min-w-0 h-full overflow-y-auto overflow-x-hidden flex flex-col px-3 sm:px-5 lg:px-6 xl:px-8 pt-4 pb-4 box-border animate-fade-in">
         {/* Header */}
         <div className="shrink-0 bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-5 py-4 shadow-xs mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 m-0">
-              Theo dõi Giao dịch & Hoàn tiền (Chỉ đọc)
+              {p.title}
             </h1>
             <p className="text-sm text-slate-700 font-medium mt-1 m-0">
-              Lịch sử thu phí trường học và tiến độ hoàn tiền trên hệ thống EDUX Multi-Tenant SaaS.
+              {p.subtitle}
             </p>
           </div>
 
@@ -131,17 +135,8 @@ export default function ManagerPaymentsPage() {
             className="h-10 px-3.5 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs sm:text-sm font-semibold text-slate-800 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
           >
             <RefreshCw className={`h-4 w-4 ${txLoading || rfLoading ? "animate-spin text-[#EA580C]" : ""}`} />
-            <span>Làm mới</span>
+            <span>{tr.refresh}</span>
           </button>
-        </div>
-
-        {/* Read-Only Notice Banner */}
-        <div className="shrink-0 mb-3 flex items-start gap-2.5 rounded-xl border border-[#ffdbcc] bg-[#fff8f5] py-2 px-3.5 text-xs text-[#1f1b17]">
-          <Lock className="h-4 w-4 shrink-0 text-[#f27024] mt-0.5" />
-          <span>
-            <strong>Chế độ giám sát & đối soát (Read-only): </strong>
-            Manager được cấp quyền xem toàn bộ giao dịch thanh toán và yêu cầu hoàn tiền để hỗ trợ vận hành trường. Thao tác <strong>phê duyệt hoàn tiền</strong>, <strong>từ chối</strong> và <strong>thực hiện lệnh chi (payout)</strong> được bảo lưu độc quyền cho <strong>Superadmin</strong>.
-          </span>
         </div>
 
         {error && (
@@ -157,7 +152,7 @@ export default function ManagerPaymentsPage() {
         {/* Merged Tabs + Search/Filter Row */}
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 mb-3">
           {/* Left: Tab Switcher */}
-          <div className="flex items-center gap-2">
+          <div className="flex max-w-full flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setActiveTab("transactions")}
@@ -168,7 +163,7 @@ export default function ManagerPaymentsPage() {
               }`}
             >
               <CreditCard className="h-3.5 w-3.5" />
-              Lịch sử Giao dịch ({txPagination.total})
+              {p.transactions} ({txPagination.total})
             </button>
 
             <button
@@ -181,17 +176,17 @@ export default function ManagerPaymentsPage() {
               }`}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Tiến độ Hoàn tiền ({rfPagination.total})
+              {p.refunds} ({rfPagination.total})
             </button>
           </div>
 
           {/* Right: Search & Filter Toolbar */}
-          <div className="flex items-center gap-2.5 flex-wrap">
+          <div className="flex w-full min-w-0 items-center gap-2.5 flex-wrap xl:w-auto">
             <form onSubmit={handleSearchSubmit} className="relative flex-1 min-w-[200px] sm:w-72">
               <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <input
                 type="text"
-                placeholder="Tìm theo mã giao dịch, tên trường, mã trường..."
+                placeholder={p.search}
                 value={activeTab === "transactions" ? txSearch : rfSearch}
                 onChange={(e) => {
                   if (activeTab === "transactions") setTxSearch(e.target.value);
@@ -208,10 +203,11 @@ export default function ManagerPaymentsPage() {
                   onChange={(e) => setTxStatusFilter(e.target.value)}
                   className="h-9 w-40 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-xs focus:border-[#f27024] focus:outline-none"
                 >
-                  <option value="">Tất cả trạng thái</option>
-                  <option value="success">Thành công (Success)</option>
-                  <option value="pending">Đang chờ (Pending)</option>
-                  <option value="failed">Thất bại (Failed)</option>
+                  <option value="">{tr.txAll}</option>
+                  <option value="success">{tr.txSuccess}</option>
+                  <option value="pending">{tr.txPending}</option>
+                  <option value="failed">{tr.txFailed}</option>
+                  <option value="refunded">{tr.txRefunded}</option>
                 </select>
               ) : (
                 <select
@@ -219,12 +215,12 @@ export default function ManagerPaymentsPage() {
                   onChange={(e) => setRfStatusFilter(e.target.value)}
                   className="h-9 w-40 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-xs focus:border-[#f27024] focus:outline-none"
                 >
-                  <option value="">Tất cả trạng thái</option>
-                  <option value="requested">Chờ duyệt (Requested)</option>
-                  <option value="approved">Đã duyệt (Approved)</option>
-                  <option value="rejected">Từ chối (Rejected)</option>
-                  <option value="succeeded">Thành công (Succeeded)</option>
-                  <option value="failed">Thất bại (Failed)</option>
+                  <option value="">{tr.txAll}</option>
+                  <option value="requested">{t.manager.exportReport.requested}</option>
+                  <option value="approved">{t.manager.exportReport.approved}</option>
+                  <option value="rejected">{t.manager.exportReport.rejected}</option>
+                  <option value="succeeded">{t.manager.exportReport.completed}</option>
+                  <option value="failed">{t.manager.exportReport.failed}</option>
                 </select>
               )}
             </div>
@@ -233,44 +229,45 @@ export default function ManagerPaymentsPage() {
               type="button"
               onClick={handleClearFilter}
               className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer"
-              title="Xóa bộ lọc"
+              title={tr.clear}
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Xóa lọc
+              {tr.clear}
             </button>
+            <ManagerExportButton type={activeTab} search={activeTab === "transactions" ? txSearch : rfSearch} status={activeTab === "transactions" ? txStatusFilter : rfStatusFilter} />
           </div>
         </div>
 
         {/* White Card Container for Table */}
-        <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden shadow-xs">
+        <div className="flex-1 min-h-[240px] bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden shadow-xs">
           {activeTab === "transactions" ? (
             <>
               {/* Transactions Table: Scrollable independently */}
               <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[850px] text-left text-sm">
                   <thead className="sticky top-0 bg-[#fff8f5] z-10 text-xs font-bold text-[#8c7166] uppercase tracking-wider border-b border-[#f5ebe1]">
                     <tr>
-                      <th className="py-3 px-4 whitespace-nowrap">Mã tham chiếu / ID</th>
-                      <th className="py-3 px-4">Trường học</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Gói dịch vụ</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Số tiền thu</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Đã hoàn</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Phương thức</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Thời gian</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{p.ref}</th>
+                      <th className="py-3 px-4">{tr.txSchool}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{tr.txPlan}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{tr.txAmount}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{p.refunded}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{tr.txMethod}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{tr.status}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{p.paymentTime}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#f5ebe1] text-[#1f1b17]">
                     {txLoading ? (
                       <tr>
                         <td colSpan={8} className="py-10 text-center text-[#8c7166]">
-                          Đang tải giao dịch...
+                          {tr.txLoading}
                         </td>
                       </tr>
                     ) : transactions.length === 0 ? (
                       <tr>
                         <td colSpan={8} className="py-10 text-center text-[#8c7166]">
-                          Không tìm thấy giao dịch nào.
+                          {tr.txEmpty}
                         </td>
                       </tr>
                     ) : (
@@ -285,16 +282,16 @@ export default function ManagerPaymentsPage() {
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap">
                             <span className="rounded bg-[#fff8f5] border border-[#ffdbcc] px-2 py-0.5 text-xs font-semibold text-[#f27024]">
-                              {tx.plan_name || "Gói thuê"}
+                              {tx.plan_name || p.planFallback}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 font-bold text-[#1f1b17] whitespace-nowrap">
-                            {Number(tx.amount || 0).toLocaleString("vi-VN")} đ
+                            {Number(tx.amount || 0).toLocaleString(lang === "en" ? "en-US" : "vi-VN")} đ
                           </td>
                           <td className="py-3.5 px-4 text-xs whitespace-nowrap">
                             {Number(tx.refunded_amount || 0) > 0 ? (
                               <span className="font-semibold text-rose-600">
-                                {Number(tx.refunded_amount).toLocaleString("vi-VN")} đ
+                                {Number(tx.refunded_amount).toLocaleString(lang === "en" ? "en-US" : "vi-VN")} đ
                               </span>
                             ) : (
                               <span className="text-[#8c7166]">0 đ</span>
@@ -315,11 +312,11 @@ export default function ManagerPaymentsPage() {
                                   : "bg-red-100 text-red-800"
                               }`}
                             >
-                              {tx.status === "success" ? "Thành công" : tx.status === "pending" ? "Chờ xử lý" : tx.status}
+                              {({ success: tr.txSuccess, pending: tr.txPending, failed: tr.txFailed, refunded: tr.txRefunded })[tx.status] || tx.status}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-xs text-[#8c7166] whitespace-nowrap">
-                            {tx.created_at ? new Date(tx.created_at).toLocaleString("vi-VN") : "—"}
+                            {tx.created_at ? new Date(tx.created_at).toLocaleString(lang === "en" ? "en-US" : "vi-VN") : "—"}
                           </td>
                         </tr>
                       ))
@@ -332,7 +329,7 @@ export default function ManagerPaymentsPage() {
               {txPagination.totalPages > 1 && (
                 <div className="shrink-0 flex items-center justify-between border-t border-[#f5ebe1] bg-[#fff8f5] px-4 py-2.5">
                   <span className="text-xs text-[#545f73]">
-                    Trang {txPagination.page} / {txPagination.totalPages} (Tổng {txPagination.total} giao dịch)
+                    {p.page} {txPagination.page} / {txPagination.totalPages} ({p.total} {txPagination.total} {tr.txCount})
                   </span>
                   <div className="flex items-center gap-1">
                     <button
@@ -340,14 +337,14 @@ export default function ManagerPaymentsPage() {
                       onClick={() => loadTransactions(txPagination.page - 1, txSearch, txStatusFilter)}
                       className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-1.5 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                     >
-                      Trước
+                      {p.previous}
                     </button>
                     <button
                       disabled={txPagination.page >= txPagination.totalPages}
                       onClick={() => loadTransactions(txPagination.page + 1, txSearch, txStatusFilter)}
                       className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-1.5 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                     >
-                      Sau
+                      {p.next}
                     </button>
                   </div>
                 </div>
@@ -357,29 +354,29 @@ export default function ManagerPaymentsPage() {
             <>
               {/* Refunds Table: Scrollable independently */}
               <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
-                <table className="w-full text-left text-sm">
+                <table className="w-full min-w-[850px] text-left text-sm">
                   <thead className="sticky top-0 bg-[#fff8f5] z-10 text-xs font-bold text-[#8c7166] uppercase tracking-wider border-b border-[#f5ebe1]">
                     <tr>
-                      <th className="py-3 px-4 whitespace-nowrap">Mã yêu cầu</th>
-                      <th className="py-3 px-4">Trường học</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Số tiền yêu cầu hoàn</th>
-                      <th className="py-3 px-4">Lý do hoàn tiền</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Người yêu cầu</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Trạng thái</th>
-                      <th className="py-3 px-4 whitespace-nowrap">Thời gian</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{p.requestId}</th>
+                      <th className="py-3 px-4">{tr.txSchool}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{p.refundAmount}</th>
+                      <th className="py-3 px-4">{tr.reason}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{p.requester}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{tr.status}</th>
+                      <th className="py-3 px-4 whitespace-nowrap">{p.paymentTime}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#f5ebe1] text-[#1f1b17]">
                     {rfLoading ? (
                       <tr>
                         <td colSpan={7} className="py-10 text-center text-[#8c7166]">
-                          Đang tải yêu cầu hoàn tiền...
+                          {tr.loading}
                         </td>
                       </tr>
                     ) : refunds.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="py-10 text-center text-[#8c7166]">
-                          Chưa có yêu cầu hoàn tiền nào trên hệ thống.
+                          {p.noRefunds}
                         </td>
                       </tr>
                     ) : (
@@ -393,7 +390,7 @@ export default function ManagerPaymentsPage() {
                             <span className="font-mono text-xs text-[#8c7166]">{rf.school_code}</span>
                           </td>
                           <td className="py-3.5 px-4 font-bold text-rose-600 whitespace-nowrap">
-                            {Number(rf.amount || 0).toLocaleString("vi-VN")} đ
+                            {Number(rf.amount || 0).toLocaleString(lang === "en" ? "en-US" : "vi-VN")} đ
                           </td>
                           <td className="py-3.5 px-4 text-xs text-[#545f73] max-w-xs truncate" title={rf.reason}>
                             {rf.reason || "—"}
@@ -416,18 +413,20 @@ export default function ManagerPaymentsPage() {
                               }`}
                             >
                               {rf.status === "succeeded"
-                                ? "Hoàn thành công"
+                                ? t.manager.exportReport.completed
                                 : rf.status === "approved"
-                                ? "Đã duyệt"
+                                ? t.manager.exportReport.approved
                                 : rf.status === "requested"
-                                ? "Chờ duyệt"
+                                ? t.manager.exportReport.requested
                                 : rf.status === "rejected"
-                                ? "Từ chối"
+                                ? t.manager.exportReport.rejected
+                                : rf.status === "failed"
+                                ? t.manager.exportReport.failed
                                 : rf.status}
                             </span>
                           </td>
                           <td className="py-3.5 px-4 text-xs text-[#8c7166] whitespace-nowrap">
-                            {rf.created_at ? new Date(rf.created_at).toLocaleString("vi-VN") : "—"}
+                            {rf.created_at ? new Date(rf.created_at).toLocaleString(lang === "en" ? "en-US" : "vi-VN") : "—"}
                           </td>
                         </tr>
                       ))
@@ -440,7 +439,7 @@ export default function ManagerPaymentsPage() {
               {rfPagination.totalPages > 1 && (
                 <div className="shrink-0 flex items-center justify-between border-t border-[#f5ebe1] bg-[#fff8f5] px-4 py-2.5">
                   <span className="text-xs text-[#545f73]">
-                    Trang {rfPagination.page} / {rfPagination.totalPages} (Tổng {rfPagination.total} yêu cầu)
+                    {p.page} {rfPagination.page} / {rfPagination.totalPages} ({p.total} {rfPagination.total} {p.requests})
                   </span>
                   <div className="flex items-center gap-1">
                     <button
@@ -448,14 +447,14 @@ export default function ManagerPaymentsPage() {
                       onClick={() => loadRefunds(rfPagination.page - 1, rfSearch, rfStatusFilter)}
                       className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-1.5 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                     >
-                      Trước
+                      {p.previous}
                     </button>
                     <button
                       disabled={rfPagination.page >= rfPagination.totalPages}
                       onClick={() => loadRefunds(rfPagination.page + 1, rfSearch, rfStatusFilter)}
                       className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-1.5 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                     >
-                      Sau
+                      {p.next}
                     </button>
                   </div>
                 </div>
