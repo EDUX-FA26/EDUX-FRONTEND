@@ -17,7 +17,8 @@ import { useLanguage } from "../../contexts/LanguageContext";
 
 export default function SuperadminNotificationsPage() {
   const { lang, t } = useLanguage();
-  const tr = t.superadmin.notifications;
+  const tr = { ...t.manager.notificationPage, ...t.superadmin.notifications, templates: t.superadmin.notifications.templates || t.manager.notificationPage.templates, rules: t.superadmin.notifications.rules || t.manager.notificationPage.rules };
+  const managerTarget = lang === "en" ? ["Managers", "Active platform managers"] : ["Manager", "Các Manager đang hoạt động"];
   const [form, setForm] = useState({
     target: "all",
     title: "",
@@ -67,7 +68,7 @@ export default function SuperadminNotificationsPage() {
   };
 
   const getTargetLabel = (target) => {
-    return tr.targets[target]?.[0] || target;
+    return target === "manager" ? managerTarget[0] : tr.targets[target]?.[0] || target;
   };
 
   const templates = [
@@ -150,6 +151,7 @@ export default function SuperadminNotificationsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {[
                       ...Object.entries(tr.targets).map(([id, [label, desc]]) => ({ id, label, desc })),
+                      { id: "manager", label: managerTarget[0], desc: managerTarget[1] },
                     ].map((item) => (
                       <label
                         key={item.id}

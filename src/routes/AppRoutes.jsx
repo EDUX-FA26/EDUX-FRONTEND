@@ -62,6 +62,7 @@ import ManagerSchoolsPage from "../pages/manager/ManagerSchoolsPage";
 import ManagerSubscriptionsPage from "../pages/manager/ManagerSubscriptionsPage";
 import ManagerPaymentsPage from "../pages/manager/ManagerPaymentsPage";
 import ManagerNotificationsPage from "../pages/manager/ManagerNotificationsPage";
+import ManagerInboxPage from "../pages/manager/ManagerInboxPage";
 import PlatformProtectedRoute from "./PlatformProtectedRoute";
 import ManagersPage from "../pages/superadmin/ManagersPage";
 import SubscriptionPlansPage from "../pages/superadmin/SubscriptionPlansPage";
@@ -200,6 +201,7 @@ export default function AppRoutes() {
         path="/manager/notifications"
         element={<PlatformProtectedRoute allowedRoles={[ROLES.MANAGER, ROLES.SUPERADMIN]}><ManagerNotificationsPage /></PlatformProtectedRoute>}
       />
+      <Route path="/manager/inbox" element={<PlatformProtectedRoute allowedRoles={[ROLES.MANAGER, ROLES.SUPERADMIN]}><ManagerInboxPage /></PlatformProtectedRoute>} />
       <Route path="/manager" element={<Navigate to="/manager/dashboard" replace />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register-school" element={<SchoolRegistrationPage />} />
