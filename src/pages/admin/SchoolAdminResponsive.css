@@ -1,0 +1,17 @@
+.school-admin-content { min-width: 0; }
+.school-admin-content :where(table) { max-width: none; }
+.school-admin-content :where(th, td) { overflow-wrap: anywhere; }
+.school-admin-content :where(input, select, textarea) { max-width: 100%; }
+[data-theme="dark"] .school-admin-content :where(.bg-white, .bg-white\/95, .bg-slate-50, .bg-slate-50\/50) { background-color: #28221f; }
+[data-theme="dark"] .school-admin-content :where(.text-slate-900, .text-slate-800, .text-slate-700) { color: #f3ebe5; }
+[data-theme="dark"] .school-admin-content :where(.text-slate-600, .text-slate-500, .text-slate-400) { color: #cbbcb2; }
+[data-theme="dark"] .school-admin-content :where(.border-slate-200, .border-slate-100) { border-color: #4b3b32; }
+[data-theme="dark"] .school-admin-content header.bg-gradient-to-r { background: #39291f; border-color: #654633; }
+[data-theme="dark"] .school-admin-content header.bg-gradient-to-r :where(.bg-white, .bg-white\/95) { background-color: #4c382d; }
+[data-theme="dark"] .school-admin-semester-modal .module-modal__panel { background: var(--color-surface); color: var(--color-ink); }
+@media (max-width: 767px) {
+  .school-admin-content { height: auto !important; min-height: calc(100dvh - var(--dashboard-header-height, 64px)) !important; overflow: visible !important; }
+  .school-admin-content > div[class*="h-[calc("] { height: auto; min-height: calc(100dvh - var(--dashboard-header-height, 64px)); overflow: visible; }
+  .school-admin-content :where(.module-pagination) { flex-wrap: wrap; gap: 12px; }
+  .school-admin-content :where(.module-modal__actions) { flex-wrap: wrap; }
+}

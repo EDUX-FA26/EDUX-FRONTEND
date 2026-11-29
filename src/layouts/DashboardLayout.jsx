@@ -6,6 +6,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { ROLES } from '../config/constants';
 import { getSemesters } from '../services/semester.service';
 import SettingsToggle from '../components/common/SettingsToggle';
+import '../pages/admin/SchoolAdminResponsive.css';
 import PlatformAdminMenuItem from
   '../components/platform/PlatformAdminMenuItem';
 import { FiChevronDown, FiGrid, FiLogOut, FiMenu, FiSearch } from 'react-icons/fi';
@@ -551,7 +552,7 @@ export default function DashboardLayout() {
                     flexShrink: 0,
                   }}
                 >
-                  <SettingsToggle />
+                  <SettingsToggle localized />
 
                   {/* Notifications */}
                   <div style={{ position: 'relative' }}>
@@ -745,7 +746,7 @@ export default function DashboardLayout() {
                               : 'Display Settings'}
                           </p>
 
-                          <SettingsToggle compact />
+                          <SettingsToggle compact localized />
                         </div>
 
                         {/* =====================================
@@ -918,7 +919,7 @@ export default function DashboardLayout() {
 
         {/* Main content: chỉ render một Outlet */}
         <main
-          className={`flex-1 min-w-0 w-full overflow-x-hidden ${isGradePage ? 'dashboard-layout__main--grade' : ''}`}
+          className={`flex-1 min-w-0 w-full overflow-x-hidden ${isGradePage ? 'dashboard-layout__main--grade' : ''} ${effectiveRole === ROLES.ADMIN ? 'school-admin-content' : ''}`}
           style={
             isStudentFlashcardsPage || isFocusRoom || isGradePage || isClassesLockedPage || isLecturerAssignmentDetail || isStudentStreak || isAdminUsers || isAdminClasses || isAdminNotifications || isAdminSemesters || isAdminSubjects || isAdminReports
               ? {
