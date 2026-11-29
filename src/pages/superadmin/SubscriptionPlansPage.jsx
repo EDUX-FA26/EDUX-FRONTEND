@@ -18,6 +18,7 @@ import {
   Building,
 } from "lucide-react";
 import EduxAlert from "../../components/common/EduxAlert";
+import { useLanguage } from "../../contexts/LanguageContext";
 
 function formatCurrency(value) {
   return new Intl.NumberFormat("vi-VN", {
@@ -71,6 +72,8 @@ const DEFAULT_PLAN_FORM = {
 };
 
 export default function SubscriptionPlansPage() {
+  const { lang, t } = useLanguage();
+  const tr = t.superadmin.plans;
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState({ type: "", text: "" });
@@ -90,11 +93,11 @@ export default function SubscriptionPlansPage() {
       const res = await getPlans(true);
       setPlans(res.data || []);
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Không thể tải danh sách gói thuê." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.loadError });
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [tr.loadError]);
 
   useEffect(() => {
     loadPlans();
@@ -126,10 +129,10 @@ export default function SubscriptionPlansPage() {
       });
       setShowCreateModal(false);
       setCreateForm(DEFAULT_PLAN_FORM);
-      setMessage({ type: "success", text: "Đã tạo gói dịch vụ mới thành công!" });
+      setMessage({ type: "success", text: tr.created });
       loadPlans();
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi tạo gói thuê." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.createError });
     } finally {
       setCreateSubmitting(false);
     }
@@ -151,10 +154,10 @@ export default function SubscriptionPlansPage() {
         is_active: editForm.is_active,
       });
       setEditingPlan(null);
-      setMessage({ type: "success", text: `Đã cập nhật gói ${editForm.name}!` });
+      setMessage({ type: "success", text: tr.updated(editForm.name) });
       loadPlans();
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi cập nhật gói." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.updateError });
     } finally {
       setEditSubmitting(false);
     }
@@ -164,23 +167,22 @@ export default function SubscriptionPlansPage() {
     const nextState = !plan.is_active;
     try {
       await updatePlan(plan.id, { is_active: nextState });
-      setMessage({ type: "success", text: `Đã ${nextState ? "kích hoạt" : "ẩn"} gói ${plan.name}.` });
+      setMessage({ type: "success", text: tr.toggled(plan.name, nextState) });
       loadPlans();
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi đổi trạng thái gói." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.toggleError });
     }
   };
 
   const handleDelete = async (plan) => {
-    if (!window.confirm(`Bạn có chắc muốn xóa hoặc ngừng cung cấp gói "${plan.name}"? Nếu đã có trường học đăng ký gói này, hệ thống sẽ tự động chuyển sang chế độ Ẩn (is_active = false) để bảo toàn hợp đồng hiện tại.`)) return;
+    if (!window.confirm(tr.confirmDelete(plan.name))) return;
 
     try {
       const res = await deletePlan(plan.id);
-      const action = res.data?.action === "deactivated" ? "ngừng cung cấp (ẩn khỏi mục đăng ký mới)" : "xóa hoàn toàn";
-      setMessage({ type: "success", text: `Gói ${plan.name} đã được ${action}.` });
+      setMessage({ type: "success", text: tr.deleted(plan.name, res.data?.action === "deactivated") });
       loadPlans();
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi xóa gói thuê." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.deleteError });
     }
   };
 
@@ -193,10 +195,10 @@ export default function SubscriptionPlansPage() {
         <div className="shrink-0 bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-5 py-4 shadow-xs mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 m-0">
-              Quản lý Gói dịch vụ (Subscription Plans)
+              {tr.title}
             </h1>
             <p className="text-sm text-slate-700 font-medium mt-1 m-0">
-              Cấu hình gói dịch vụ SaaS theo quy mô sinh viên của từng trường, giá thuê theo tháng/năm và trạng thái mở bán.
+              {tr.subtitle}
             </p>
           </div>
           <button
@@ -208,7 +210,7 @@ export default function SubscriptionPlansPage() {
             className="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold shadow-xs transition inline-flex items-center gap-2 cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" />
-            <span>Tạo gói dịch vụ mới</span>
+            <span>{tr.btnCreate}</span>
           </button>
         </div>
 
@@ -226,15 +228,15 @@ export default function SubscriptionPlansPage() {
         {/* Stat Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0 mb-3">
           <div className="py-2.5 px-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between min-w-0">
-            <span className="text-xs font-medium text-slate-500 truncate mr-2">Tổng số gói</span>
+            <span className="text-xs font-medium text-slate-500 truncate mr-2">{tr.total}</span>
             <span className="text-lg font-bold text-slate-900 shrink-0">{plans.length}</span>
           </div>
           <div className="py-2.5 px-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between min-w-0">
-            <span className="text-xs font-medium text-slate-500 truncate mr-2">Gói đang mở bán</span>
+            <span className="text-xs font-medium text-slate-500 truncate mr-2">{tr.active}</span>
             <span className="text-lg font-bold text-emerald-600 shrink-0">{plans.filter((p) => p.is_active).length}</span>
           </div>
           <div className="py-2.5 px-4 bg-white rounded-xl border border-slate-200/80 shadow-xs flex items-center justify-between min-w-0">
-            <span className="text-xs font-medium text-slate-500 truncate mr-2">Trường đang thuê dịch vụ</span>
+            <span className="text-xs font-medium text-slate-500 truncate mr-2">{tr.schools}</span>
             <span className="text-lg font-bold text-[#f27024] shrink-0">{totalActiveSchools}</span>
           </div>
         </div>
@@ -244,11 +246,11 @@ export default function SubscriptionPlansPage() {
           {loading ? (
             <div className="h-full flex flex-col items-center justify-center p-8 text-center text-slate-500">
               <RefreshCw className="mx-auto h-6 w-6 animate-spin text-[#f27024] mb-2" />
-              Đang tải thông tin gói thuê…
+              {tr.loading}
             </div>
           ) : plans.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-slate-500">
-              Chưa có gói thuê nào được cấu hình. Nhấn &quot;Tạo gói dịch vụ mới&quot; để thêm.
+              {tr.empty}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-2">
@@ -270,7 +272,7 @@ export default function SubscriptionPlansPage() {
                             <span className="font-mono text-[11px] text-slate-400">({p.id})</span>
                           </div>
                           <p className="mt-1 text-xs text-slate-500 line-clamp-2 leading-relaxed">
-                            {p.description || "Gói dịch vụ nền tảng EDUX theo quy mô sinh viên."}
+                            {p.description || tr.defaultDescription}
                           </p>
                         </div>
                         <span
@@ -278,18 +280,18 @@ export default function SubscriptionPlansPage() {
                             p.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
                           }`}
                         >
-                          {p.is_active ? "Đang mở bán" : "Đã ẩn"}
+                          {p.is_active ? tr.available : tr.hidden}
                         </span>
                       </div>
 
                       {/* Pricing */}
                       <div className="mt-3 rounded-xl bg-orange-50/50 border border-orange-100/80 py-2.5 px-3 space-y-1 text-xs">
                         <div className="flex items-baseline justify-between text-slate-600">
-                          <span className="text-xs text-slate-500">Theo tháng:</span>
+                          <span className="text-xs text-slate-500">{tr.monthly}</span>
                           <span className="text-sm font-bold text-slate-900">{formatCurrency(p.price_monthly)}</span>
                         </div>
                         <div className="flex items-baseline justify-between border-t border-orange-100/60 pt-1 text-slate-600">
-                          <span className="text-xs text-slate-500">Theo năm:</span>
+                          <span className="text-xs text-slate-500">{tr.yearly}</span>
                           <span className="text-sm font-bold text-[#f27024]">{formatCurrency(p.price_yearly)}</span>
                         </div>
                       </div>
@@ -299,26 +301,26 @@ export default function SubscriptionPlansPage() {
                         <div className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2 border border-slate-100">
                           <span className="flex items-center gap-1.5 font-medium text-slate-700">
                             <Users className="h-4 w-4 text-[#f27024]" />
-                            Quy mô quản lý tối đa:
+                            {tr.maxStudents}
                           </span>
                           <strong className="text-sm font-bold text-slate-900">
-                            {Number(p.student_limit).toLocaleString("vi-VN")} sinh viên
+                            {Number(p.student_limit).toLocaleString(lang === "en" ? "en-US" : "vi-VN")} {tr.students}
                           </strong>
                         </div>
 
                         <div className="flex items-center justify-between px-1">
                           <span className="flex items-center gap-1.5">
                             <Building className="h-3.5 w-3.5 text-emerald-500" />
-                            Trường đang sử dụng:
+                            {tr.schoolsUsing}
                           </span>
-                          <strong className="text-emerald-700">{p.active_school_count || 0} trường</strong>
+                          <strong className="text-emerald-700">{p.active_school_count || 0} {tr.schoolsUnit}</strong>
                         </div>
                       </div>
 
                       {/* Core Training Features */}
                       <div className="mt-3 border-t border-slate-100 pt-2.5">
                         <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">
-                          Chức năng đào tạo đi kèm
+                          {tr.featuresTitle}
                         </p>
                         <div className="flex flex-wrap gap-1.5">
                           {featureList.map((featureLabel) => (
@@ -327,7 +329,7 @@ export default function SubscriptionPlansPage() {
                               className="rounded-md px-2 py-0.5 text-[11px] font-medium flex items-center gap-1 bg-emerald-50 text-emerald-800 border border-emerald-100"
                             >
                               <Check className="h-3 w-3 text-emerald-600 shrink-0" />
-                              {featureLabel}
+                              {tr.features[featureLabel] || featureLabel}
                             </span>
                           ))}
                         </div>
@@ -343,7 +345,7 @@ export default function SubscriptionPlansPage() {
                           p.is_active ? "text-amber-600" : "text-emerald-600"
                         }`}
                       >
-                        {p.is_active ? "Ẩn gói này" : "Mở bán lại"}
+                        {p.is_active ? tr.hide : tr.show}
                       </button>
 
                       <div className="flex items-center gap-1.5">
@@ -357,7 +359,7 @@ export default function SubscriptionPlansPage() {
                             });
                           }}
                           className="rounded-lg border border-slate-200 bg-white p-1.5 text-slate-500 hover:bg-slate-50 hover:text-[#f27024] transition"
-                          title="Chỉnh sửa gói"
+                          title={tr.edit}
                         >
                           <Edit3 className="h-3.5 w-3.5" />
                         </button>
@@ -366,7 +368,7 @@ export default function SubscriptionPlansPage() {
                           type="button"
                           onClick={() => handleDelete(p)}
                           className="rounded-lg border border-red-200 bg-white p-1.5 text-red-600 hover:bg-red-50 transition"
-                          title="Xóa / Ngừng cung cấp gói"
+                          title={tr.remove}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -387,8 +389,8 @@ export default function SubscriptionPlansPage() {
             <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">Tạo gói dịch vụ SaaS mới</h2>
-                  <p className="text-xs text-slate-500">Thiết lập đơn giá và hạn mức sinh viên tối đa cho từng trường.</p>
+                  <h2 className="text-lg font-bold text-slate-900">{tr.createTitle}</h2>
+                  <p className="text-xs text-slate-500">{tr.createSubtitle}</p>
                 </div>
                 <button
                   type="button"
@@ -402,7 +404,7 @@ export default function SubscriptionPlansPage() {
               <form onSubmit={handleCreate} className="mt-4 space-y-3.5">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Mã gói (ID định danh - viết liền, không dấu)</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.planId}</label>
                     <input
                       type="text"
                       required
@@ -414,11 +416,11 @@ export default function SubscriptionPlansPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Tên gói hiển thị</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.name}</label>
                     <input
                       type="text"
                       required
-                      placeholder="Gói Cơ Bản, Gói Tiêu Chuẩn..."
+                      placeholder={tr.namePlaceholder}
                       value={createForm.name}
                       onChange={(e) => setCreateForm({ ...createForm, name: e.target.value })}
                       className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
@@ -427,10 +429,10 @@ export default function SubscriptionPlansPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Mô tả quy mô trường phù hợp</label>
+                  <label className="block text-xs font-semibold text-slate-700">{tr.description}</label>
                   <textarea
                     rows="2"
-                    placeholder="Ví dụ: Trường và trung tâm quy mô nhỏ (tối đa 500 sinh viên)…"
+                    placeholder={tr.descriptionPlaceholder}
                     value={createForm.description}
                     onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
                     className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-2 text-sm text-slate-900 focus:border-[#f27024] focus:outline-hidden"
@@ -439,7 +441,7 @@ export default function SubscriptionPlansPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-orange-50/40 p-3 rounded-xl border border-orange-100/60">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Giá theo tháng (VND)</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.monthlyPrice}</label>
                     <input
                       type="number"
                       required
@@ -452,7 +454,7 @@ export default function SubscriptionPlansPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Giá theo năm (VND)</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.yearlyPrice}</label>
                     <input
                       type="number"
                       required
@@ -465,7 +467,7 @@ export default function SubscriptionPlansPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Hạn mức sinh viên / trường</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.limit}</label>
                     <input
                       type="number"
                       required
@@ -478,7 +480,7 @@ export default function SubscriptionPlansPage() {
                 </div>
 
                 <div className="border-t border-slate-100 pt-3">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Chức năng đào tạo đi kèm trong gói</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">{tr.featuresTitle}</label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     {STANDARD_FEATURE_OPTIONS.map((featureLabel) => {
                       const checked = (createForm.features || []).includes(featureLabel);
@@ -490,7 +492,7 @@ export default function SubscriptionPlansPage() {
                             onChange={() => toggleFeatureInForm(setCreateForm, createForm.features, featureLabel)}
                             className="rounded text-[#f27024] focus:ring-[#f27024]"
                           />
-                          <span className="font-medium text-slate-800">{featureLabel}</span>
+                          <span className="font-medium text-slate-800">{tr.features[featureLabel] || featureLabel}</span>
                         </label>
                       );
                     })}
@@ -503,14 +505,14 @@ export default function SubscriptionPlansPage() {
                     onClick={() => setShowCreateModal(false)}
                     className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-50"
                   >
-                    Hủy
+                    {tr.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={createSubmitting}
                     className="rounded-xl bg-[#f27024] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#d95c14] disabled:opacity-50 transition"
                   >
-                    {createSubmitting ? "Đang tạo…" : "Xác nhận tạo gói"}
+                    {createSubmitting ? tr.creating : tr.confirmCreate}
                   </button>
                 </div>
               </form>
@@ -526,9 +528,9 @@ export default function SubscriptionPlansPage() {
             <div className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h2 className="text-lg font-bold text-slate-900">Chỉnh sửa gói: {editingPlan.name}</h2>
+                  <h2 className="text-lg font-bold text-slate-900">{tr.editTitle} {editingPlan.name}</h2>
                   <p className="text-xs text-slate-500">
-                    Mã định danh: <code>{editingPlan.id}</code> (Thay đổi giá áp dụng cho đăng ký mới và gia hạn/nâng cấp kế tiếp).
+                    {tr.identifier} <code>{editingPlan.id}</code> ({tr.priceNote})
                   </p>
                 </div>
                 <button
@@ -542,7 +544,7 @@ export default function SubscriptionPlansPage() {
 
               <form onSubmit={handleUpdate} className="mt-4 space-y-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Tên gói</label>
+                  <label className="block text-xs font-semibold text-slate-700">{tr.editName}</label>
                   <input
                     type="text"
                     required
@@ -553,7 +555,7 @@ export default function SubscriptionPlansPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700">Mô tả quy mô trường</label>
+                  <label className="block text-xs font-semibold text-slate-700">{tr.editDescription}</label>
                   <textarea
                     rows="2"
                     value={editForm.description}
@@ -564,7 +566,7 @@ export default function SubscriptionPlansPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-orange-50/40 p-3 rounded-xl border border-orange-100/60">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Giá theo tháng (VND)</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.monthlyPrice}</label>
                     <input
                       type="number"
                       required
@@ -577,7 +579,7 @@ export default function SubscriptionPlansPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Giá theo năm (VND)</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.yearlyPrice}</label>
                     <input
                       type="number"
                       required
@@ -590,7 +592,7 @@ export default function SubscriptionPlansPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700">Hạn mức sinh viên / trường</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.limit}</label>
                     <input
                       type="number"
                       required
@@ -603,7 +605,7 @@ export default function SubscriptionPlansPage() {
                 </div>
 
                 <div className="border-t border-slate-100 pt-3">
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">Chức năng đào tạo đi kèm trong gói</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">{tr.featuresTitle}</label>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     {STANDARD_FEATURE_OPTIONS.map((featureLabel) => {
                       const checked = (editForm.features || []).includes(featureLabel);
@@ -615,7 +617,7 @@ export default function SubscriptionPlansPage() {
                             onChange={() => toggleFeatureInForm(setEditForm, editForm.features, featureLabel)}
                             className="rounded text-[#f27024] focus:ring-[#f27024]"
                           />
-                          <span className="font-medium text-slate-800">{featureLabel}</span>
+                          <span className="font-medium text-slate-800">{tr.features[featureLabel] || featureLabel}</span>
                         </label>
                       );
                     })}
@@ -631,7 +633,7 @@ export default function SubscriptionPlansPage() {
                     className="rounded text-[#f27024] focus:ring-[#f27024]"
                   />
                   <label htmlFor="edit_is_active" className="text-xs sm:text-sm font-semibold text-slate-800 cursor-pointer">
-                    Kích hoạt mở bán gói này cho khách hàng tự đăng ký
+                    {tr.activate}
                   </label>
                 </div>
 
@@ -641,14 +643,14 @@ export default function SubscriptionPlansPage() {
                     onClick={() => setEditingPlan(null)}
                     className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-50"
                   >
-                    Hủy
+                    {tr.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={editSubmitting}
                     className="rounded-xl bg-[#f27024] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#d95c14] disabled:opacity-50 transition"
                   >
-                    {editSubmitting ? "Đang lưu…" : "Lưu thay đổi"}
+                    {editSubmitting ? tr.saving : tr.save}
                   </button>
                 </div>
               </form>

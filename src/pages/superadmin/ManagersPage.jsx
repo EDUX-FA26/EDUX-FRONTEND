@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useLanguage } from "../../contexts/LanguageContext";
 import SuperadminLayout from "../../components/platform/SuperadminLayout";
 import EduxAlert from "../../components/common/EduxAlert";
 import {
@@ -27,6 +28,8 @@ import {
 } from "lucide-react";
 
 export default function ManagersPage() {
+  const { lang, t } = useLanguage();
+  const tr = t.superadmin.managers;
   const [managers, setManagers] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
@@ -63,11 +66,11 @@ export default function ManagersPage() {
         setPagination({ page: 1, limit: list.length, total: list.length, totalPages: 1 });
       }
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Không thể tải danh sách Manager." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.loadError });
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter]);
+  }, [search, statusFilter, tr.loadError]);
 
   useEffect(() => {
     loadData(1);
@@ -93,10 +96,10 @@ export default function ManagersPage() {
       await createManager(createForm);
       setShowCreateModal(false);
       setCreateForm({ fullName: "", email: "", username: "", password: "" });
-      setMessage({ type: "success", text: "Đã tạo tài khoản Manager thành công!" });
+      setMessage({ type: "success", text: tr.created });
       loadData(pagination.page);
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi tạo Manager." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.createError });
     } finally {
       setCreateSubmitting(false);
     }
@@ -110,10 +113,10 @@ export default function ManagersPage() {
     try {
       await updateManager(editingManager.id, editForm);
       setEditingManager(null);
-      setMessage({ type: "success", text: "Đã cập nhật thông tin Manager!" });
+      setMessage({ type: "success", text: tr.updated });
       loadData(pagination.page);
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi cập nhật Manager." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.updateError });
     } finally {
       setEditSubmitting(false);
     }
@@ -121,27 +124,27 @@ export default function ManagersPage() {
 
   const handleToggleStatus = async (manager) => {
     const nextStatus = !manager.is_active;
-    const actionLabel = nextStatus ? "mở khóa" : "tạm khóa";
-    if (!window.confirm(`Bạn có chắc chắn muốn ${actionLabel} tài khoản Manager ${manager.username}?`)) return;
+    const actionLabel = nextStatus ? tr.unlock : tr.lock;
+    if (!window.confirm(tr.confirmStatus(actionLabel, manager.username))) return;
 
     try {
       await setManagerStatus(manager.id, nextStatus);
-      setMessage({ type: "success", text: `Đã ${actionLabel} tài khoản Manager.` });
+      setMessage({ type: "success", text: tr.statusDone(actionLabel) });
       loadData(pagination.page);
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi đổi trạng thái." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.statusError });
     }
   };
 
   const handleDelete = async (manager) => {
-    if (!window.confirm(`Bạn có chắc muốn vô hiệu hóa Manager ${manager.username}? Tài khoản này sẽ không thể truy cập hệ thống nữa.`)) return;
+    if (!window.confirm(tr.confirmDisable(manager.username))) return;
 
     try {
       await deleteManager(manager.id);
-      setMessage({ type: "success", text: "Đã vô hiệu hóa tài khoản Manager thành công." });
+      setMessage({ type: "success", text: tr.disabled });
       loadData(pagination.page);
     } catch (err) {
-      setMessage({ type: "error", text: err.response?.data?.message || "Lỗi khi vô hiệu hóa Manager." });
+      setMessage({ type: "error", text: err.response?.data?.message || tr.disableError });
     }
   };
 
@@ -165,10 +168,10 @@ export default function ManagersPage() {
         <div className="shrink-0 bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-5 py-4 shadow-xs mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900 m-0">
-              Quản lý Manager Nền tảng
+              {tr.title}
             </h1>
             <p className="text-sm text-slate-700 font-medium mt-1 m-0">
-              Phân quyền và quản lý danh sách tài khoản Manager (quản trị viên vận hành các trường học).
+              {tr.subtitle}
             </p>
           </div>
           <button
@@ -177,7 +180,7 @@ export default function ManagersPage() {
             className="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold shadow-xs transition inline-flex items-center gap-2 cursor-pointer shrink-0"
           >
             <Plus className="h-4 w-4" />
-            <span>Tạo Manager mới</span>
+            <span>{tr.btnAdd}</span>
           </button>
         </div>
 
@@ -186,7 +189,7 @@ export default function ManagersPage() {
           <div className="shrink-0 mb-3">
             <EduxAlert
               type={message.type === "success" ? "success" : "error"}
-              title={message.type === "success" ? "Thành công" : "Thông báo lỗi"}
+              title={message.type === "success" ? tr.success : tr.error}
               message={message.text}
               onClose={() => setMessage({ type: "", text: "" })}
             />
@@ -197,7 +200,7 @@ export default function ManagersPage() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 shrink-0 mb-3">
           <div className="py-2.5 px-4 bg-white rounded-xl border border-slate-200/80 flex items-center justify-between shadow-xs">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Tổng số Manager</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{tr.total}</p>
               <p className="mt-0.5 text-xl font-bold text-slate-900">{pagination.total || managers.length}</p>
             </div>
             <div className="w-9 h-9 rounded-lg bg-[#fff8f5] text-[#f27024] flex items-center justify-center shrink-0">
@@ -207,7 +210,7 @@ export default function ManagersPage() {
 
           <div className="py-2.5 px-4 bg-white rounded-xl border border-slate-200/80 flex items-center justify-between shadow-xs">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Đang hoạt động</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{tr.active}</p>
               <p className="mt-0.5 text-xl font-bold text-emerald-600">{activeCount}</p>
             </div>
             <div className="w-9 h-9 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
@@ -217,7 +220,7 @@ export default function ManagersPage() {
 
           <div className="py-2.5 px-4 bg-white rounded-xl border border-slate-200/80 flex items-center justify-between shadow-xs">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Đã tạm khóa</p>
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{tr.inactive}</p>
               <p className="mt-0.5 text-xl font-bold text-slate-500">{inactiveCount}</p>
             </div>
             <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-500 flex items-center justify-center shrink-0">
@@ -232,7 +235,7 @@ export default function ManagersPage() {
             <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
-              placeholder="Tìm theo họ tên, email hoặc username…"
+              placeholder={tr.search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-9 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-3.5 text-xs shadow-xs focus:border-[#f27024] focus:outline-none focus:ring-1 focus:ring-[#f27024] text-slate-800 placeholder-slate-400"
@@ -245,9 +248,9 @@ export default function ManagersPage() {
               onChange={(e) => setStatusFilter(e.target.value)}
               className="h-9 w-44 rounded-xl border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 shadow-xs focus:border-[#f27024] focus:outline-none"
             >
-              <option value="">Tất cả trạng thái</option>
-              <option value="true">Đang hoạt động</option>
-              <option value="false">Đã tạm khóa</option>
+              <option value="">{tr.allStatuses}</option>
+              <option value="true">{tr.active}</option>
+              <option value="false">{tr.inactive}</option>
             </select>
           </div>
 
@@ -255,17 +258,17 @@ export default function ManagersPage() {
             type="button"
             onClick={handleClearFilter}
             className="h-9 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 shrink-0 inline-flex items-center gap-1.5 transition cursor-pointer"
-            title="Xóa bộ lọc"
+            title={tr.clear}
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            Xóa lọc
+            {tr.clear}
           </button>
 
           <button
             type="button"
             onClick={() => loadData(pagination.page)}
             className="h-9 w-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 flex items-center justify-center shrink-0 shadow-xs transition cursor-pointer"
-            title="Tải lại danh sách"
+            title={tr.reload}
           >
             <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-[#f27024]" : ""}`} />
           </button>
@@ -278,11 +281,11 @@ export default function ManagersPage() {
               <thead className="sticky top-0 bg-[#fff8f5] z-10 text-xs font-bold uppercase tracking-wider text-[#8c7166] border-b border-[#f5ebe1]">
                 <tr>
                   <th className="px-6 py-3.5">Manager</th>
-                  <th className="px-6 py-3.5 whitespace-nowrap">Username</th>
-                  <th className="px-6 py-3.5 whitespace-nowrap">Vai trò</th>
-                  <th className="px-6 py-3.5 whitespace-nowrap">Trạng thái</th>
-                  <th className="px-6 py-3.5 whitespace-nowrap">Ngày tạo</th>
-                  <th className="px-6 py-3.5 text-right whitespace-nowrap">Thao tác</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap">{tr.username}</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap">{tr.role}</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap">{tr.colStatus}</th>
+                  <th className="px-6 py-3.5 whitespace-nowrap">{tr.colCreated}</th>
+                  <th className="px-6 py-3.5 text-right whitespace-nowrap">{tr.colActions}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#f5ebe1]">
@@ -290,13 +293,13 @@ export default function ManagersPage() {
                   <tr>
                     <td colSpan="6" className="py-12 text-center text-[#545f73]">
                       <RefreshCw className="mx-auto h-6 w-6 animate-spin text-[#f27024] mb-2" />
-                      Đang tải danh sách Manager…
+                      {tr.loading}
                     </td>
                   </tr>
                 ) : managers.length === 0 ? (
                   <tr>
                     <td colSpan="6" className="py-12 text-center text-[#8c7166]">
-                      Không tìm thấy Manager nào phù hợp với bộ lọc.
+                      {tr.empty}
                     </td>
                   </tr>
                 ) : (
@@ -324,17 +327,17 @@ export default function ManagersPage() {
                         {m.is_active ? (
                           <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                            Hoạt động
+                            {tr.active}
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1 rounded-full bg-[#fcf2eb] px-2.5 py-0.5 text-xs font-semibold text-[#8c7166]">
                             <span className="h-1.5 w-1.5 rounded-full bg-[#8c7166]" />
-                            Đã khóa
+                            {tr.inactive}
                           </span>
                         )}
                       </td>
                       <td className="px-6 py-3.5 text-xs text-[#545f73] whitespace-nowrap">
-                        {m.created_at ? new Date(m.created_at).toLocaleDateString("vi-VN") : "—"}
+                        {m.created_at ? new Date(m.created_at).toLocaleDateString(lang === "en" ? "en-US" : "vi-VN") : "—"}
                       </td>
                       <td className="px-6 py-3.5 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
@@ -345,7 +348,7 @@ export default function ManagersPage() {
                               setEditForm({ fullName: m.full_name || "", username: m.username || "", password: "" });
                             }}
                             className="rounded-lg p-1.5 text-[#545f73] hover:bg-[#fff8f5] hover:text-[#f27024] transition cursor-pointer"
-                            title="Chỉnh sửa thông tin"
+                            title={tr.edit}
                           >
                             <Edit2 className="h-4 w-4" />
                           </button>
@@ -357,7 +360,7 @@ export default function ManagersPage() {
                               ? "text-amber-600 hover:bg-amber-50"
                               : "text-emerald-600 hover:bg-emerald-50"
                               }`}
-                            title={m.is_active ? "Khóa tài khoản" : "Mở khóa tài khoản"}
+                            title={m.is_active ? tr.btnLock : tr.btnUnlock}
                           >
                             {m.is_active ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
                           </button>
@@ -366,7 +369,7 @@ export default function ManagersPage() {
                             type="button"
                             onClick={() => handleDelete(m)}
                             className="rounded-lg p-1.5 text-red-500 hover:bg-red-50 hover:text-red-700 transition cursor-pointer"
-                            title="Vô hiệu hóa Manager"
+                            title={tr.disable}
                           >
                             <Trash2 className="h-4 w-4" />
                           </button>
@@ -383,7 +386,7 @@ export default function ManagersPage() {
           {pagination.totalPages > 1 && (
             <div className="shrink-0 flex items-center justify-between border-t border-[#f5ebe1] bg-[#fff8f5] px-6 py-2.5 text-xs text-[#545f73]">
               <p>
-                Hiển thị trang <strong>{pagination.page}</strong> / <strong>{pagination.totalPages}</strong> (Tổng cộng {pagination.total} Manager)
+                {tr.page} <strong>{pagination.page}</strong> / <strong>{pagination.totalPages}</strong> ({tr.total}: {pagination.total})
               </p>
               <div className="flex items-center gap-1.5">
                 <button
@@ -392,7 +395,7 @@ export default function ManagersPage() {
                   onClick={() => loadData(pagination.page - 1)}
                   className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-1.5 font-medium text-[#1f1b17] hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                 >
-                  ← Trước
+                  {tr.previous}
                 </button>
                 <button
                   type="button"
@@ -400,7 +403,7 @@ export default function ManagersPage() {
                   onClick={() => loadData(pagination.page + 1)}
                   className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-1.5 font-medium text-[#1f1b17] hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                 >
-                  Sau →
+                  {tr.next}
                 </button>
               </div>
             </div>
@@ -414,7 +417,7 @@ export default function ManagersPage() {
           <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
             <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-base font-bold text-slate-900">Tạo tài khoản Manager mới</h2>
+                <h2 className="text-base font-bold text-slate-900">{tr.btnAdd}</h2>
                 <button
                   type="button"
                   onClick={() => setShowCreateModal(false)}
@@ -426,11 +429,11 @@ export default function ManagersPage() {
 
               <form onSubmit={handleCreateSubmit} className="mt-4 space-y-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Họ và tên</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr.fullName}</label>
                   <input
                     type="text"
                     required
-                    placeholder="Ví dụ: Nguyễn Văn An"
+                    placeholder={tr.nameExample}
                     value={createForm.fullName}
                     onChange={(e) => setCreateForm({ ...createForm, fullName: e.target.value })}
                     className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3.5 text-xs text-slate-900 focus:border-[#f27024] focus:outline-none focus:ring-1 focus:ring-[#f27024]"
@@ -438,7 +441,7 @@ export default function ManagersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Email đăng nhập</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr.email}</label>
                   <input
                     type="email"
                     required
@@ -450,7 +453,7 @@ export default function ManagersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr.username}</label>
                   <input
                     type="text"
                     required
@@ -463,21 +466,21 @@ export default function ManagersPage() {
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="block text-xs font-semibold text-slate-700">Mật khẩu khởi tạo</label>
+                    <label className="block text-xs font-semibold text-slate-700">{tr.password}</label>
                     <button
                       type="button"
                       onClick={generateRandomPassword}
                       className="flex items-center gap-1 text-xs text-[#f27024] hover:underline font-semibold cursor-pointer"
                     >
                       <Key className="h-3 w-3" />
-                      Tạo ngẫu nhiên
+                      {tr.generate}
                     </button>
                   </div>
                   <input
                     type="text"
                     required
                     minLength={6}
-                    placeholder="Tối thiểu 6 ký tự"
+                    placeholder={tr.passwordMin}
                     value={createForm.password}
                     onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
                     className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3.5 font-mono text-xs text-slate-900 focus:border-[#f27024] focus:outline-none focus:ring-1 focus:ring-[#f27024]"
@@ -490,14 +493,14 @@ export default function ManagersPage() {
                     onClick={() => setShowCreateModal(false)}
                     className="rounded-xl border border-slate-200 bg-white px-4 h-9 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
-                    Hủy
+                    {tr.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={createSubmitting}
                     className="rounded-xl bg-[#f27024] px-4.5 h-9 text-xs font-semibold text-white hover:bg-[#d95c14] disabled:opacity-50 transition cursor-pointer"
                   >
-                    {createSubmitting ? "Đang tạo…" : "Xác nhận tạo Manager"}
+                    {createSubmitting ? tr.creating : tr.confirmCreate}
                   </button>
                 </div>
               </form>
@@ -512,7 +515,7 @@ export default function ManagersPage() {
           <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
             <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-base font-bold text-slate-900">Chỉnh sửa thông tin Manager</h2>
+                <h2 className="text-base font-bold text-slate-900">{tr.editTitle}</h2>
                 <button
                   type="button"
                   onClick={() => setEditingManager(null)}
@@ -524,7 +527,7 @@ export default function ManagersPage() {
 
               <form onSubmit={handleEditSubmit} className="mt-4 space-y-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Họ và tên</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr.fullName}</label>
                   <input
                     type="text"
                     required
@@ -535,7 +538,7 @@ export default function ManagersPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">Username</label>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">{tr.username}</label>
                   <input
                     type="text"
                     required
@@ -547,11 +550,11 @@ export default function ManagersPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Mật khẩu mới (để trống nếu không đổi)
+                    {tr.newPassword}
                   </label>
                   <input
                     type="password"
-                    placeholder="Nhập mật khẩu mới nếu muốn đặt lại..."
+                    placeholder={tr.newPasswordPlaceholder}
                     value={editForm.password || ""}
                     onChange={(e) => setEditForm({ ...editForm, password: e.target.value })}
                     className="w-full h-9 rounded-xl border border-slate-200 bg-white px-3.5 text-xs text-slate-900 focus:border-[#f27024] focus:outline-none focus:ring-1 focus:ring-[#f27024]"
@@ -559,7 +562,7 @@ export default function ManagersPage() {
                 </div>
 
                 <div className="rounded-xl bg-[#fff8f5] border border-[#ffdbcc] p-3 text-xs text-slate-600">
-                  Email hiện tại: <strong>{editingManager.email}</strong>. (Theo quy định bảo mật, thay đổi email Manager yêu cầu xác thực riêng).
+                  {tr.currentEmail} <strong>{editingManager.email}</strong>. ({tr.emailNote})
                 </div>
 
                 <div className="mt-6 flex items-center justify-end gap-2.5 border-t border-slate-100 pt-3.5">
@@ -568,14 +571,14 @@ export default function ManagersPage() {
                     onClick={() => setEditingManager(null)}
                     className="rounded-xl border border-slate-200 bg-white px-4 h-9 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
                   >
-                    Hủy
+                    {tr.cancel}
                   </button>
                   <button
                     type="submit"
                     disabled={editSubmitting}
                     className="rounded-xl bg-[#f27024] px-4.5 h-9 text-xs font-semibold text-white hover:bg-[#d95c14] disabled:opacity-50 transition cursor-pointer"
                   >
-                    {editSubmitting ? "Đang lưu…" : "Lưu thay đổi"}
+                    {editSubmitting ? tr.saving : tr.save}
                   </button>
                 </div>
               </form>

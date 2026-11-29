@@ -45,11 +45,11 @@ function formatCurrency(value) {
   }).format(Number(value || 0));
 }
 
-function formatShortVND(val) {
+function formatShortVND(val, lang = "vi") {
   const num = Number(val || 0);
   if (num === 0) return "0 đ";
-  if (num >= 1000000000) return `${(num / 1000000000).toFixed(1)} Tỷ`;
-  if (num >= 1000000) return `${(num / 1000000).toFixed(1)} Tr`;
+  if (num >= 1000000000) return `${(num / 1000000000).toFixed(1)} ${lang === "en" ? "B" : "Tỷ"}`;
+  if (num >= 1000000) return `${(num / 1000000).toFixed(1)} ${lang === "en" ? "M" : "Tr"}`;
   if (num >= 1000) return `${(num / 1000).toFixed(0)} K`;
   return `${num} đ`;
 }
@@ -66,8 +66,8 @@ export default function PlatformRevenuePage() {
   // Alert & feedback state
   const [alert, setAlert] = useState({
     type: "info",
-    title: "Trạng thái Dòng tiền Nền tảng",
-    message: "Hệ thống đang đồng bộ giao dịch thời gian thực từ cổng VietQR PayOS. Tất cả số liệu tài chính được kiểm toán tự động.",
+    titleKey: "initialTitle",
+    messageKey: "initialMessage",
   });
 
   // Chart view mode: "column" (Bar Chart) | "area" (Spline Wave)
@@ -96,8 +96,9 @@ export default function PlatformRevenuePage() {
       console.error("Error loading platform revenue & overview:", err);
       setAlert({
         type: "error",
-        title: "Lỗi đồng bộ dữ liệu tài chính",
-        message: err.response?.data?.message || "Không thể kết nối đến máy chủ tài chính nền tảng.",
+        titleKey: "syncError",
+        message: err.response?.data?.message,
+        messageKey: "syncErrorMessage",
       });
     } finally {
       setDataLoading(false);
@@ -153,7 +154,7 @@ export default function PlatformRevenuePage() {
       const year = d.getFullYear();
       const monthNum = d.getMonth() + 1;
       const key = `${year}-${String(monthNum).padStart(2, "0")}`;
-      const label = `Thg ${monthNum}`;
+      const label = d.toLocaleDateString(lang === "en" ? "en-US" : "vi-VN", { month: "short" });
 
       // Match backend row
       const found = rawByMonth.find(
@@ -170,7 +171,7 @@ export default function PlatformRevenuePage() {
       });
     }
     return list;
-  }, [rawByMonth]);
+  }, [rawByMonth, lang]);
 
   // SMART DYNAMIC CEILING: Scaled directly against actual maximum revenue in active data
   const maxMonthRev = useMemo(() => {
@@ -291,8 +292,8 @@ export default function PlatformRevenuePage() {
                 loadTransactions(pagination.page);
                 setAlert({
                   type: "success",
-                  title: s?.syncSuccessTitle || "Đồng bộ thành công!",
-                  message: s?.syncSuccessMsg || "Số liệu dòng tiền và giao dịch đã được làm mới từ cơ sở dữ liệu.",
+                  titleKey: "syncSuccessTitle",
+                  messageKey: "syncSuccessMsg",
                 });
               }}
               className="h-10 px-3.5 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs sm:text-sm font-semibold text-slate-800 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
@@ -317,8 +318,8 @@ export default function PlatformRevenuePage() {
         {alert && (
           <EduxAlert
             type={alert.type}
-            title={alert.title}
-            message={alert.message}
+            title={alert.titleKey ? s[alert.titleKey] : alert.title}
+            message={alert.message || (alert.messageKey ? s[alert.messageKey] : "")}
             onClose={() => setAlert(null)}
           />
         )}
@@ -480,16 +481,16 @@ export default function PlatformRevenuePage() {
               <div className="relative h-72 sm:h-80 w-full pt-10 pb-6 px-1">
                 {/* Horizontal guide lines */}
                 <div className="absolute inset-x-0 top-10 border-b border-dashed border-[#f5ebe1] flex justify-between text-[10px] text-[#8c7166]">
-                  <span>Đỉnh: {formatShortVND(maxMonthRev)}</span>
+                  <span>{s.peak} {formatShortVND(maxMonthRev, lang)}</span>
                   <span>100% Khung</span>
                 </div>
                 <div className="absolute inset-x-0 top-1/2 border-b border-dashed border-[#f5ebe1]/70 flex justify-between text-[10px] text-[#8c7166]">
-                  <span>{formatShortVND(maxMonthRev * 0.5)}</span>
+                  <span>{formatShortVND(maxMonthRev * 0.5, lang)}</span>
                   <span>50%</span>
                 </div>
                 <div className="absolute inset-x-0 bottom-6 border-b border-solid border-stone-200 flex justify-between text-[10px] text-[#8c7166]">
                   <span>0 ₫</span>
-                  <span>Mốc sàn</span>
+                  <span>{s.baseline}</span>
                 </div>
 
                 {/* 12 Prominent Columns */}
@@ -516,7 +517,7 @@ export default function PlatformRevenuePage() {
                               {formatCurrency(m.revenue)}
                             </span>
                             <span className="text-[10px] text-stone-400 mt-0.5">
-                              {m.transaction_count} giao dịch PayOS
+                              {m.transaction_count} {s.payosTransactions}
                             </span>
                             <div className="absolute -bottom-1.5 h-3 w-3 rotate-45 bg-[#1f1b17]" />
                           </div>
@@ -531,7 +532,7 @@ export default function PlatformRevenuePage() {
                                 : "text-stone-300 opacity-60"
                             }`}
                           >
-                            {formatShortVND(m.revenue)}
+                            {formatShortVND(m.revenue, lang)}
                           </span>
                         </div>
 
@@ -632,15 +633,15 @@ export default function PlatformRevenuePage() {
           {/* Bottom Financial Metrics Banner */}
           <div className="mt-6 pt-5 border-t border-[#f5ebe1] grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div className="rounded-2xl bg-[#fff8f5] p-3.5 border border-[#ffdbcc]/70">
-              <span className="text-[11px] font-semibold text-[#8c7166]">Tổng Dòng Tiền 12 Tháng</span>
+              <span className="text-[11px] font-semibold text-[#8c7166]">{s.total12Months}</span>
               <p className="text-base font-black text-[#1f1b17] mt-1">{formatCurrency(totalAnnualRev)}</p>
             </div>
             <div className="rounded-2xl bg-[#fff8f5] p-3.5 border border-[#ffdbcc]/70">
-              <span className="text-[11px] font-semibold text-[#8c7166]">Mức Thu Đỉnh (Tháng Max)</span>
+              <span className="text-[11px] font-semibold text-[#8c7166]">{s.peakMonth}</span>
               <p className="text-base font-black text-[#f27024] mt-1">{formatCurrency(maxMonthRev)}</p>
             </div>
             <div className="rounded-2xl bg-[#fff8f5] p-3.5 border border-[#ffdbcc]/70">
-              <span className="text-[11px] font-semibold text-[#8c7166]">Tỷ Lệ Giữ Chân Dòng Tiền</span>
+              <span className="text-[11px] font-semibold text-[#8c7166]">{s.retention}</span>
               <p className="text-base font-black text-emerald-700 mt-1">
                 {summary.total_gross_revenue > 0
                   ? ((1 - summary.total_refunded / summary.total_gross_revenue) * 100).toFixed(1)
@@ -648,7 +649,7 @@ export default function PlatformRevenuePage() {
               </p>
             </div>
             <div className="rounded-2xl bg-[#fff8f5] p-3.5 border border-[#ffdbcc]/70">
-              <span className="text-[11px] font-semibold text-[#8c7166]">Cổng Thanh Toán Tự Động</span>
+              <span className="text-[11px] font-semibold text-[#8c7166]">{s.gateway}</span>
               <p className="text-base font-black text-blue-700 mt-1">100% PayOS VietQR</p>
             </div>
           </div>
@@ -667,15 +668,15 @@ export default function PlatformRevenuePage() {
                     <PieChart className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-base font-extrabold text-[#1f1b17]">Cơ cấu Doanh thu theo Gói SaaS</h2>
-                    <p className="text-xs text-[#545f73]">Tỷ trọng đóng góp dòng tiền từ các gói dịch vụ</p>
+                    <h2 className="text-base font-extrabold text-[#1f1b17]">{s.charts.planTitle}</h2>
+                    <p className="text-xs text-[#545f73]">{s.charts.planSubtitle}</p>
                   </div>
                 </div>
                 <Link
                   to="/superadmin/plans"
                   className="text-xs font-bold text-[#f27024] hover:text-[#d95c14] flex items-center gap-1"
                 >
-                  Cấu hình <ArrowRight className="h-3.5 w-3.5" />
+                  {s.charts.configure} <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               </div>
 
@@ -725,7 +726,7 @@ export default function PlatformRevenuePage() {
                       {byPlan.length}
                     </span>
                     <span className="text-[10px] font-bold text-[#8c7166] uppercase tracking-wider">
-                      Gói Thuê
+                      {s.plan}
                     </span>
                   </div>
                 </div>
@@ -753,12 +754,12 @@ export default function PlatformRevenuePage() {
                   <div key={idx} className="flex items-center justify-between rounded-2xl bg-[#fff8f5]/60 p-3 border border-[#f5ebe1]/60">
                     <div>
                       <p className="font-bold text-xs text-[#1f1b17]">{item.plan_name}</p>
-                      <p className="text-[11px] text-[#545f73]">{item.transaction_count} lượt thanh toán</p>
+                      <p className="text-[11px] text-[#545f73]">{item.transaction_count} {s.payments}</p>
                     </div>
                     <div className="text-right">
                       <p className="font-black text-xs text-[#1f1b17]">{formatCurrency(item.revenue || item.gross_revenue)}</p>
                       {item.refunded_amount > 0 && (
-                        <p className="text-[10px] text-amber-600 font-bold">Hoàn: {formatCurrency(item.refunded_amount)}</p>
+                        <p className="text-[10px] text-amber-600 font-bold">{s.refunded} {formatCurrency(item.refunded_amount)}</p>
                       )}
                     </div>
                   </div>
@@ -767,7 +768,7 @@ export default function PlatformRevenuePage() {
             </div>
 
             <div className="mt-4 pt-3 border-t border-[#f5ebe1] flex items-center justify-between text-xs text-[#545f73]">
-              <span>Tổng doanh thu toàn gói:</span>
+              <span>{s.totalRevenue}</span>
               <span className="font-black text-[#f27024]">{formatCurrency(planRevenueTotal)}</span>
             </div>
           </div>
@@ -781,12 +782,12 @@ export default function PlatformRevenuePage() {
                     <Building className="h-5 w-5" />
                   </div>
                   <div>
-                    <h2 className="text-base font-extrabold text-[#1f1b17]">Top Trường Đóng Góp Doanh Thu</h2>
-                    <p className="text-xs text-[#545f73]">Các cơ sở có tổng thanh toán cao nhất toàn hệ thống EDUX</p>
+                    <h2 className="text-base font-extrabold text-[#1f1b17]">{s.charts.schoolsTitle}</h2>
+                    <p className="text-xs text-[#545f73]">{s.charts.schoolsSubtitle}</p>
                   </div>
                 </div>
                 <span className="text-xs font-bold text-[#8c7166]">
-                  {bySchool.length} Cơ sở thanh toán
+                  {bySchool.length} {s.schoolCount}
                 </span>
               </div>
 
@@ -794,7 +795,7 @@ export default function PlatformRevenuePage() {
               <div className="mt-5 space-y-4">
                 {bySchool.length === 0 ? (
                   <p className="py-12 text-center text-xs text-[#8c7166]">
-                    Chưa có dữ liệu trường học thanh toán.
+                    {s.noSchools}
                   </p>
                 ) : (
                   bySchool.slice(0, 5).map((s, idx) => {
@@ -839,8 +840,8 @@ export default function PlatformRevenuePage() {
             </div>
 
             <div className="mt-4 pt-4 border-t border-[#f5ebe1] flex items-center justify-between text-xs text-[#545f73]">
-              <span>Mạng lưới cơ sở đào tạo:</span>
-              <span className="font-black text-[#f27024] text-sm">{totalSchools} Trường học</span>
+              <span>{s.schoolNetwork}</span>
+              <span className="font-black text-[#f27024] text-sm">{totalSchools} {s.schoolsUnit}</span>
             </div>
           </div>
         </div>
@@ -851,8 +852,8 @@ export default function PlatformRevenuePage() {
         <div className="space-y-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-lg font-bold text-[#1f1b17]">Lịch sử Giao dịch PayOS Toàn Hệ Thống</h2>
-              <p className="text-xs text-[#545f73]">Danh sách các khoản thanh toán bản quyền SaaS của toàn bộ cơ sở đào tạo.</p>
+              <h2 className="text-lg font-bold text-[#1f1b17]">{s.transactionTitle}</h2>
+              <p className="text-xs text-[#545f73]">{s.transactionSubtitle}</p>
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -860,7 +861,7 @@ export default function PlatformRevenuePage() {
                 <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#8c7166]" />
                 <input
                   type="text"
-                  placeholder="Mã đơn / tên trường…"
+                  placeholder={s.search}
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   className="rounded-xl border border-[#f5ebe1] bg-white pl-8 pr-3 py-1.5 text-xs text-[#1f1b17] focus:border-[#f27024] focus:outline-hidden"
@@ -872,11 +873,11 @@ export default function PlatformRevenuePage() {
                 onChange={(e) => setStatusFilter(e.target.value)}
                 className="rounded-xl border border-[#f5ebe1] bg-white px-2.5 py-1.5 text-xs text-[#1f1b17] focus:border-[#f27024] focus:outline-hidden"
               >
-                <option value="">Tất cả trạng thái</option>
-                <option value="success">Thành công</option>
-                <option value="refunded">Đã hoàn tiền</option>
-                <option value="pending">Chờ xử lý</option>
-                <option value="failed">Thất bại</option>
+                <option value="">{s.transactions.filterAll}</option>
+                <option value="success">{s.transactions.filterSuccess}</option>
+                <option value="refunded">{s.transactions.filterRefunded}</option>
+                <option value="pending">{s.transactions.filterPending}</option>
+                <option value="failed">{s.transactions.filterFailed}</option>
               </select>
             </div>
           </div>
@@ -886,13 +887,13 @@ export default function PlatformRevenuePage() {
               <table className="w-full text-left text-xs">
                 <thead className="border-b border-[#f5ebe1] bg-[#fff8f5] font-bold uppercase tracking-wider text-[#8c7166]">
                   <tr>
-                    <th className="px-5 py-3.5 whitespace-nowrap">Mã đơn hàng</th>
-                    <th className="px-5 py-3.5">Cơ sở đào tạo</th>
-                    <th className="px-5 py-3.5 whitespace-nowrap">Gói dịch vụ</th>
-                    <th className="px-5 py-3.5 whitespace-nowrap">Số tiền</th>
-                    <th className="px-5 py-3.5 whitespace-nowrap">Cổng</th>
-                    <th className="px-5 py-3.5 whitespace-nowrap">Trạng thái</th>
-                    <th className="px-5 py-3.5 whitespace-nowrap">Thời gian</th>
+                    <th className="px-5 py-3.5 whitespace-nowrap">{s.transactions.colRef}</th>
+                    <th className="px-5 py-3.5">{s.transactions.colSchool}</th>
+                    <th className="px-5 py-3.5 whitespace-nowrap">{s.transactions.colPlan}</th>
+                    <th className="px-5 py-3.5 whitespace-nowrap">{s.transactions.colAmount}</th>
+                    <th className="px-5 py-3.5 whitespace-nowrap">{s.colGateway}</th>
+                    <th className="px-5 py-3.5 whitespace-nowrap">{s.transactions.colStatus}</th>
+                    <th className="px-5 py-3.5 whitespace-nowrap">{s.transactions.colTime}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#f5ebe1]">
@@ -900,13 +901,13 @@ export default function PlatformRevenuePage() {
                     <tr>
                       <td colSpan="7" className="py-12 text-center text-[#545f73]">
                         <RefreshCw className="mx-auto h-5 w-5 animate-spin text-[#f27024] mb-2" />
-                        Đang đồng bộ dữ liệu giao dịch PayOS…
+                        {s.loading}
                       </td>
                     </tr>
                   ) : transactions.length === 0 ? (
                     <tr>
                       <td colSpan="7" className="py-12 text-center text-[#8c7166]">
-                        Không tìm thấy giao dịch nào.
+                        {s.noTransactions}
                       </td>
                     </tr>
                   ) : (
@@ -936,28 +937,28 @@ export default function PlatformRevenuePage() {
                           {tx.status === "success" ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-semibold text-emerald-700">
                               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                              Thành công
+                              {s.transactions.statusSuccess}
                             </span>
                           ) : tx.status === "refunded" ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-700">
                               <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
-                              Đã hoàn tiền
+                              {s.transactions.statusRefunded}
                             </span>
                           ) : tx.status === "pending" ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-[#fcf2eb] px-2.5 py-0.5 font-semibold text-[#8c7166]">
                               <span className="h-1.5 w-1.5 rounded-full bg-[#8c7166]" />
-                              Chờ xử lý
+                              {s.transactions.statusPending}
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-0.5 font-semibold text-red-600">
                               <span className="h-1.5 w-1.5 rounded-full bg-red-400" />
-                              Thất bại
+                              {s.transactions.statusFailed}
                             </span>
                           )}
                         </td>
                         <td className="px-5 py-3 text-[#8c7166] text-[11px] whitespace-nowrap">
                           {tx.paid_at || tx.created_at
-                            ? new Date(tx.paid_at || tx.created_at).toLocaleString("vi-VN")
+                            ? new Date(tx.paid_at || tx.created_at).toLocaleString(lang === "en" ? "en-US" : "vi-VN")
                             : "—"}
                         </td>
                       </tr>
@@ -971,7 +972,7 @@ export default function PlatformRevenuePage() {
             {pagination.totalPages > 1 && (
               <div className="flex items-center justify-between border-t border-[#f5ebe1] bg-[#fff8f5] px-5 py-3 text-xs text-[#545f73]">
                 <p>
-                  Trang {pagination.page} / {pagination.totalPages} (Tổng {pagination.total} giao dịch)
+                  {s.page} {pagination.page} / {pagination.totalPages} ({s.total} {pagination.total} {s.transactionsUnit})
                 </p>
                 <div className="flex items-center gap-2">
                   <button
@@ -980,7 +981,7 @@ export default function PlatformRevenuePage() {
                     onClick={() => loadTransactions(pagination.page - 1)}
                     className="rounded-lg border border-[#f5ebe1] bg-white px-2.5 py-1 font-medium hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                   >
-                    ← Trước
+                    {s.previous}
                   </button>
                   <button
                     type="button"
@@ -988,7 +989,7 @@ export default function PlatformRevenuePage() {
                     onClick={() => loadTransactions(pagination.page + 1)}
                     className="rounded-lg border border-[#f5ebe1] bg-white px-2.5 py-1 font-medium hover:bg-[#fff8f5] disabled:opacity-40 cursor-pointer"
                   >
-                    Sau →
+                    {s.next}
                   </button>
                 </div>
               </div>
