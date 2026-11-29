@@ -14,7 +14,7 @@ import {
   LayoutDashboard,
   Users,
   Layers3,
-  RotateCcw,
+  CreditCard,
   Bell,
   ShieldCheck,
 } from "lucide-react";
@@ -23,7 +23,7 @@ const NAV_ITEMS = [
   { id: "dashboard", icon: LayoutDashboard, path: "/superadmin/dashboard", label: "Tổng quan & Doanh thu", labelEn: "Overview & Revenue" },
   { id: "managers", icon: Users, path: "/superadmin/managers", label: "Quản lý Manager", labelEn: "Manager Accounts" },
   { id: "plans", icon: Layers3, path: "/superadmin/plans", label: "Gói dịch vụ SaaS", labelEn: "SaaS Plans" },
-  { id: "refunds", icon: RotateCcw, path: "/superadmin/refunds", label: "Quản lý Hoàn tiền", labelEn: "Refund Management" },
+  { id: "refunds", icon: CreditCard, path: "/superadmin/refunds", label: "Thanh toán & giao dịch", labelEn: "Payments & Transactions" },
   { id: "notifications", icon: Bell, path: "/superadmin/notifications", label: "Phát sóng Thông báo", labelEn: "Broadcast" },
   { id: "logs", icon: ShieldCheck, path: "/superadmin/logs", label: "Nhật ký hệ thống", labelEn: "System Logs" },
 ];

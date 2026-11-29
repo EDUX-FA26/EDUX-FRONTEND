@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import EduxAlert from "../../components/common/EduxAlert";
 import { useLanguage } from "../../contexts/LanguageContext";
+import PlatformTransactionsTab from "./PlatformTransactionsTab";
 
 function formatCurrency(value) {
   return new Intl.NumberFormat("vi-VN", {
@@ -43,6 +44,8 @@ const STATUS_TABS = [
 export default function PlatformRefundsPage() {
   const { t } = useLanguage();
   const tr = t.superadmin.refunds;
+  const [activeTab, setActiveTab] = useState("transactions");
+  const [transactionsReload, setTransactionsReload] = useState(0);
   const tabLabels = { "": tr.tabAll, requested: tr.tabRequested, approved: tr.tabApproved, succeeded: tr.tabSucceeded, rejected: tr.tabRejected };
   const [refunds, setRefunds] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
@@ -87,7 +90,7 @@ export default function PlatformRefundsPage() {
 
     try {
       await approveRefund(refund.id);
-      setMessage({ type: "success", text: tr.approved });
+      setMessage({ type: "success", text: tr.manualApproved });
       loadRefunds(pagination.page);
     } catch (err) {
       setMessage({ type: "error", text: err.response?.data?.message || tr.approveError });
@@ -130,7 +133,7 @@ export default function PlatformRefundsPage() {
 
   return (
     <SuperadminLayout>
-      <div className="w-full max-w-[1600px] mx-auto min-w-0 h-[calc(100vh-var(--dashboard-header-height,64px))] overflow-hidden flex flex-col px-4 sm:px-5 lg:px-6 xl:px-8 pt-4 pb-4 box-border animate-fade-in">
+      <div className="w-full max-w-[1600px] mx-auto min-w-0 h-full overflow-y-auto overflow-x-hidden flex flex-col px-3 sm:px-5 lg:px-6 xl:px-8 pt-4 pb-4 box-border animate-fade-in">
         {/* Header */}
         <div className="shrink-0 bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-5 py-4 shadow-xs mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
@@ -143,15 +146,23 @@ export default function PlatformRefundsPage() {
           </div>
           <button
             type="button"
-            disabled={loading}
-            onClick={() => loadRefunds(pagination.page)}
+            disabled={activeTab === "refunds" && loading}
+            onClick={() => activeTab === "refunds" ? loadRefunds(pagination.page) : setTransactionsReload((value) => value + 1)}
             className="h-10 px-3.5 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs sm:text-sm font-semibold text-slate-800 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin text-[#EA580C]" : ""}`} />
+            <RefreshCw className={`h-4 w-4 ${activeTab === "refunds" && loading ? "animate-spin text-[#EA580C]" : ""}`} />
             <span>{tr.refresh}</span>
           </button>
         </div>
 
+        <div className="mb-3 flex shrink-0 flex-wrap gap-2" role="tablist" aria-label={tr.title}>
+          {[{ id: "transactions", label: tr.transactionsTab }, { id: "refunds", label: tr.refundsTab }].map((tab) => (
+            <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${activeTab === tab.id ? "bg-[#f27024] text-white" : "border border-slate-200 bg-white text-slate-600"}`}>
+              {tab.label}
+            </button>
+          ))}
+        </div>
+        {activeTab === "transactions" ? <PlatformTransactionsTab reloadVersion={transactionsReload} /> : <>
         {/* Alerts */}
         {message.text && (
           <div className="shrink-0 mb-3">
@@ -165,13 +176,13 @@ export default function PlatformRefundsPage() {
 
         {/* Filter Tabs & Search */}
         <div className="shrink-0 flex flex-wrap items-center justify-between gap-3 mb-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div className="flex max-w-full items-center gap-1.5 overflow-x-auto">
             {STATUS_TABS.map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setStatusTab(tab.id)}
-                className={`h-9 px-3.5 text-xs font-medium rounded-xl transition ${
+                className={`h-9 shrink-0 px-3.5 text-xs font-medium rounded-xl transition ${
                   statusTab === tab.id
                     ? "bg-[#f27024] text-white shadow-xs font-semibold"
                     : "bg-white text-slate-600 border border-slate-200 hover:bg-slate-50 hover:text-[#f27024]"
@@ -182,15 +193,15 @@ export default function PlatformRefundsPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative">
+          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
+            <div className="relative min-w-0 flex-1 sm:flex-none">
               <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 type="text"
                 placeholder={tr.search}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="h-9 w-48 sm:w-64 max-w-full rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#f27024] focus:outline-hidden"
+                className="h-9 w-full sm:w-64 rounded-xl border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#f27024] focus:outline-hidden"
               />
             </div>
             <button
@@ -209,9 +220,9 @@ export default function PlatformRefundsPage() {
         </div>
 
         {/* Table Card */}
-        <div className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
+        <div className="flex-1 min-h-[240px] bg-white rounded-2xl border border-slate-200 shadow-xs flex flex-col overflow-hidden">
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full min-w-[850px] text-left text-xs">
               <thead className="sticky top-0 bg-white z-10 border-b border-slate-200 font-bold uppercase tracking-wider text-slate-500 shadow-xs">
                 <tr>
                   <th className="px-5 py-3 whitespace-nowrap">{tr.school}</th>
@@ -321,7 +332,7 @@ export default function PlatformRefundsPage() {
                               }}
                               className="rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white hover:bg-emerald-700 transition shadow-xs"
                             >
-                              {tr.execute}
+                              {tr.manualExecute}
                             </button>
                           )}
                         </div>
@@ -335,7 +346,7 @@ export default function PlatformRefundsPage() {
 
           {/* Pagination */}
           {pagination.totalPages > 1 && (
-            <div className="shrink-0 flex items-center justify-between border-t border-slate-200 bg-white px-5 py-2.5 text-xs text-slate-500">
+            <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-white px-5 py-2.5 text-xs text-slate-500">
               <p>{tr.page} {pagination.page} / {pagination.totalPages} ({tr.total} {pagination.total} {tr.requests})</p>
               <div className="flex items-center gap-2">
                 <button
@@ -358,6 +369,7 @@ export default function PlatformRefundsPage() {
             </div>
           )}
         </div>
+        </>}
       </div>
 
       {/* Modal: Từ chối hoàn tiền */}
@@ -421,7 +433,7 @@ export default function PlatformRefundsPage() {
           <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
             <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-base font-bold text-slate-900">{tr.executeTitle}</h2>
+                <h2 className="text-base font-bold text-slate-900">{tr.manualTitle}</h2>
                 <button
                   type="button"
                   onClick={() => setExecutingRefund(null)}
