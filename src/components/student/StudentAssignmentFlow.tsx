@@ -38,7 +38,6 @@ import {
   Undo2,
   Cloud,
   CheckCheck,
-  Loader2,
   Info,
   RotateCcw
 } from 'lucide-react';
@@ -3917,27 +3916,6 @@ export default function StudentAssignmentFlow({
                           </>
                         )}
                       </div>
-
-                      {/* Pre-Submission AI Sanity Check Trigger Button */}
-                      <button
-                        type="button"
-                        onClick={handleRunSanityCheck}
-                        disabled={isSanityChecking || isUploadingFile}
-                        title="Chẩn đoán nhanh lỗi logic, độ lệch đề và khai báo AI trước khi nộp chính thức (Không ảnh hưởng đến điểm số)."
-                        className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs disabled:opacity-50"
-                      >
-                        {isSanityChecking ? (
-                          <>
-                            <Loader2 size={13} className="animate-spin text-purple-600" />
-                            <span>Đang kiểm tra AI...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles size={13} className="text-purple-600" />
-                            <span>Kiểm tra nhanh bằng AI</span>
-                          </>
-                        )}
-                      </button>
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {isSupplementMode ? (
