@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useLanguage } from "../../contexts/LanguageContext";
 import SuperadminLayout from "../../components/platform/SuperadminLayout";
 import EduxAlert from "../../components/common/EduxAlert";
+import RevenueChart from "./RevenueChart";
 import api from "../../config/axios.config";
 import {
   getRevenue,
@@ -45,15 +46,6 @@ function formatCurrency(value) {
   }).format(Number(value || 0));
 }
 
-function formatShortVND(val, lang = "vi") {
-  const num = Number(val || 0);
-  if (num === 0) return "0 đ";
-  if (num >= 1000000000) return `${(num / 1000000000).toFixed(1)} ${lang === "en" ? "B" : "Tỷ"}`;
-  if (num >= 1000000) return `${(num / 1000000).toFixed(1)} ${lang === "en" ? "M" : "Tr"}`;
-  if (num >= 1000) return `${(num / 1000).toFixed(0)} K`;
-  return `${num} đ`;
-}
-
 export default function PlatformRevenuePage() {
   const { lang, t } = useLanguage();
   const s = t?.superadmin?.dashboard;
@@ -70,18 +62,12 @@ export default function PlatformRevenuePage() {
     messageKey: "initialMessage",
   });
 
-  // Chart view mode: "column" (Bar Chart) | "area" (Spline Wave)
-  const [chartMode, setChartMode] = useState("column");
-
   // Transactions table state
   const [transactions, setTransactions] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [txLoading, setTxLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
-
-  // Hover states for interactive charts
-  const [hoveredMonth, setHoveredMonth] = useState(null);
 
   const loadAllData = useCallback(async () => {
     setDataLoading(true);
@@ -158,7 +144,7 @@ export default function PlatformRevenuePage() {
 
       // Match backend row
       const found = rawByMonth.find(
-        (m) => m.month === key || m.month?.endsWith(`-${String(monthNum).padStart(2, "0")}`)
+        (m) => m.month === key
       );
 
       list.push({
@@ -177,54 +163,13 @@ export default function PlatformRevenuePage() {
   const maxMonthRev = useMemo(() => {
     const revs = fullMonthsSeries.map((m) => m.revenue);
     const maxVal = Math.max(...revs, 0);
-    // If maxVal > 0, scale against that actual max so even small amounts (50k, 200k, 1tr) stand tall!
-    return maxVal > 0 ? maxVal : 500000;
+    return maxVal;
   }, [fullMonthsSeries]);
 
   // Total calculated from 12-month series
   const totalAnnualRev = useMemo(() => {
     return fullMonthsSeries.reduce((acc, m) => acc + m.revenue, 0);
   }, [fullMonthsSeries]);
-
-  // Calculate dynamic bar height (Guarantees tall visible pillars even for modest amounts)
-  const getBarHeightPercent = (rev) => {
-    if (rev <= 0) return 8; // subtle baseline anchor for months with zero
-    const ratio = Math.min(rev / maxMonthRev, 1);
-    // Scale non-zero revenue from 36% height to 92% height
-    return Math.round(36 + ratio * 56);
-  };
-
-  // SVG Area Spline calculations for 12 months
-  const svgWidth = 600;
-  const svgHeight = 220;
-  const padX = 25;
-  const padY = 30;
-  const graphWidth = svgWidth - padX * 2;
-  const graphHeight = svgHeight - padY * 2;
-
-  const areaPoints = fullMonthsSeries.map((m, idx) => {
-    const x = padX + (idx / Math.max(fullMonthsSeries.length - 1, 1)) * graphWidth;
-    const ratio = m.revenue > 0 ? Math.min(m.revenue / maxMonthRev, 1) : 0;
-    const y = svgHeight - padY - ratio * graphHeight;
-    return { x, y, ...m };
-  });
-
-  const splineD =
-    areaPoints.length > 0
-      ? areaPoints.reduce((acc, p, i, a) => {
-          if (i === 0) return `M ${p.x} ${p.y}`;
-          const prev = a[i - 1];
-          const cx1 = prev.x + (p.x - prev.x) / 2;
-          const cy1 = prev.y;
-          const cx2 = prev.x + (p.x - prev.x) / 2;
-          const cy2 = p.y;
-          return `${acc} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${p.x} ${p.y}`;
-        }, "")
-      : `M 25 190 L 575 190`;
-
-  const splineAreaD = `${splineD} L ${areaPoints[areaPoints.length - 1]?.x || 575} ${
-    svgHeight - padY
-  } L ${areaPoints[0]?.x || 25} ${svgHeight - padY} Z`;
 
   // ==========================================
   // PLAN REVENUE DISTRIBUTION
@@ -443,192 +388,9 @@ export default function PlatformRevenuePage() {
               </div>
             </div>
 
-            {/* Toggle view buttons */}
-            <div className="flex items-center gap-1.5 rounded-2xl bg-[#fff8f5] p-1.5 border border-[#f5ebe1] self-start sm:self-auto">
-              <button
-                type="button"
-                onClick={() => setChartMode("column")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-                  chartMode === "column"
-                    ? "bg-[#f27024] text-white shadow-xs"
-                    : "text-[#545f73] hover:text-[#1f1b17]"
-                }`}
-              >
-                <BarChart3 className="h-3.5 w-3.5" />
-                {s?.charts?.tabColumns || "Cột Tài Chính"}
-              </button>
-              <button
-                type="button"
-                onClick={() => setChartMode("area")}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
-                  chartMode === "area"
-                    ? "bg-[#f27024] text-white shadow-xs"
-                    : "text-[#545f73] hover:text-[#1f1b17]"
-                }`}
-              >
-                <TrendingUp className="h-3.5 w-3.5" />
-                {s?.charts?.tabWave || "Sóng Dòng Tiền"}
-              </button>
-            </div>
           </div>
 
-          {/* ======================================================== */}
-          {/* VIEW 1: TALL COLUMN BARS (LARGE IMPACTFUL PILLARS) */}
-          {/* ======================================================== */}
-          {chartMode === "column" ? (
-            <div className="mt-6">
-              {/* Reference Grid lines */}
-              <div className="relative h-72 sm:h-80 w-full pt-10 pb-6 px-1">
-                {/* Horizontal guide lines */}
-                <div className="absolute inset-x-0 top-10 border-b border-dashed border-[#f5ebe1] flex justify-between text-[10px] text-[#8c7166]">
-                  <span>{s.peak} {formatShortVND(maxMonthRev, lang)}</span>
-                  <span>100% Khung</span>
-                </div>
-                <div className="absolute inset-x-0 top-1/2 border-b border-dashed border-[#f5ebe1]/70 flex justify-between text-[10px] text-[#8c7166]">
-                  <span>{formatShortVND(maxMonthRev * 0.5, lang)}</span>
-                  <span>50%</span>
-                </div>
-                <div className="absolute inset-x-0 bottom-6 border-b border-solid border-stone-200 flex justify-between text-[10px] text-[#8c7166]">
-                  <span>0 ₫</span>
-                  <span>{s.baseline}</span>
-                </div>
-
-                {/* 12 Prominent Columns */}
-                <div className="relative z-10 flex h-full items-end justify-between gap-1.5 sm:gap-3">
-                  {fullMonthsSeries.map((m, idx) => {
-                    const heightPercent = getBarHeightPercent(m.revenue);
-                    const isHovered = hoveredMonth === idx;
-                    const hasRev = m.revenue > 0;
-
-                    return (
-                      <div
-                        key={idx}
-                        onMouseEnter={() => setHoveredMonth(idx)}
-                        onMouseLeave={() => setHoveredMonth(null)}
-                        className="group relative flex-1 flex flex-col items-center justify-end h-full cursor-pointer"
-                      >
-                        {/* Hover Tooltip Popup */}
-                        {isHovered && (
-                          <div className="absolute -top-14 z-30 flex flex-col items-center rounded-2xl bg-[#1f1b17] px-3 py-2 text-center text-white shadow-xl pointer-events-none whitespace-nowrap border border-stone-700 animate-in fade-in zoom-in-95 duration-150">
-                            <span className="text-[10px] font-semibold text-stone-300">
-                              {m.label} ({m.year})
-                            </span>
-                            <span className="text-sm font-black text-amber-300">
-                              {formatCurrency(m.revenue)}
-                            </span>
-                            <span className="text-[10px] text-stone-400 mt-0.5">
-                              {m.transaction_count} {s.payosTransactions}
-                            </span>
-                            <div className="absolute -bottom-1.5 h-3 w-3 rotate-45 bg-[#1f1b17]" />
-                          </div>
-                        )}
-
-                        {/* Direct Top Value Tag (Visible without hover) */}
-                        <div className="mb-2 text-center">
-                          <span
-                            className={`inline-block rounded-md px-1.5 py-0.5 text-[10px] font-black transition-all ${
-                              hasRev
-                                ? "bg-[#fff8f5] text-[#f27024] border border-[#ffdbcc] shadow-2xs font-mono"
-                                : "text-stone-300 opacity-60"
-                            }`}
-                          >
-                            {formatShortVND(m.revenue, lang)}
-                          </span>
-                        </div>
-
-                        {/* The Large Pillar Column */}
-                        <div
-                          className={`w-full max-w-[42px] sm:max-w-[56px] rounded-t-2xl transition-all duration-500 relative overflow-hidden ${
-                            hasRev
-                              ? isHovered
-                                ? "bg-gradient-to-t from-[#d95c14] via-[#f27024] to-[#fb923c] shadow-lg shadow-orange-500/35 scale-y-105"
-                                : "bg-gradient-to-t from-[#f27024] via-[#f97316] to-[#fdba74] hover:shadow-md"
-                              : "bg-stone-100 border border-dashed border-stone-200 opacity-50"
-                          }`}
-                          style={{ height: `${heightPercent}%` }}
-                        >
-                          {/* Inner glowing top cap */}
-                          {hasRev && (
-                            <div className="absolute top-0 inset-x-0 h-1.5 bg-white/70 rounded-t-2xl" />
-                          )}
-                        </div>
-
-                        {/* Bottom Month Label */}
-                        <div className="mt-2.5 text-center">
-                          <span
-                            className={`block text-[11px] font-extrabold transition-colors ${
-                              isHovered ? "text-[#f27024]" : hasRev ? "text-[#1f1b17]" : "text-[#8c7166]"
-                            }`}
-                          >
-                            {m.label}
-                          </span>
-                          {hasRev && (
-                            <span className="block text-[9px] font-bold text-[#f27024]">
-                              {m.transaction_count} GD
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* ======================================================== */
-            /* VIEW 2: HIGH-RESOLUTION SPLINE AREA WAVE CHART */
-            /* ======================================================== */
-            <div className="mt-6">
-              <div className="relative h-72 sm:h-80 w-full pt-4">
-                <svg className="h-full w-full overflow-visible" viewBox={`0 0 ${svgWidth} ${svgHeight}`}>
-                  <defs>
-                    <linearGradient id="superadminAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#f27024" stopOpacity="0.45" />
-                      <stop offset="60%" stopColor="#f27024" stopOpacity="0.12" />
-                      <stop offset="100%" stopColor="#f27024" stopOpacity="0.0" />
-                    </linearGradient>
-                    <linearGradient id="superadminStrokeGrad" x1="0" y1="0" x2="1" y2="0">
-                      <stop offset="0%" stopColor="#f27024" />
-                      <stop offset="50%" stopColor="#f97316" />
-                      <stop offset="100%" stopColor="#ea580c" />
-                    </linearGradient>
-                  </defs>
-
-                  {/* Horizontal grid lines */}
-                  <line x1={padX} y1={padY} x2={svgWidth - padX} y2={padY} stroke="#f5ebe1" strokeDasharray="3 3" />
-                  <line x1={padX} y1={svgHeight / 2} x2={svgWidth - padX} y2={svgHeight / 2} stroke="#f5ebe1" strokeDasharray="3 3" />
-                  <line x1={padX} y1={svgHeight - padY} x2={svgWidth - padX} y2={svgHeight - padY} stroke="#e2e8f0" />
-
-                  {/* Area fill */}
-                  <path d={splineAreaD} fill="url(#superadminAreaGrad)" />
-
-                  {/* Line stroke */}
-                  <path d={splineD} fill="none" stroke="url(#superadminStrokeGrad)" strokeWidth="3.5" strokeLinecap="round" />
-
-                  {/* Points with direct hover interaction */}
-                  {areaPoints.map((p, i) => (
-                    <g key={i} className="group cursor-pointer">
-                      <circle
-                        cx={p.x}
-                        cy={p.y}
-                        r="6"
-                        className="fill-white stroke-[#f27024] stroke-[3px] hover:r-8 hover:stroke-[#ea580c] transition-all"
-                      />
-                      {/* X label */}
-                      <text
-                        x={p.x}
-                        y={svgHeight - 8}
-                        textAnchor="middle"
-                        className="text-[10px] font-bold fill-[#545f73]"
-                      >
-                        {p.label}
-                      </text>
-                    </g>
-                  ))}
-                </svg>
-              </div>
-            </div>
-          )}
+          <RevenueChart months={fullMonthsSeries} lang={lang} labels={s.charts} loading={dataLoading} />
 
           {/* Bottom Financial Metrics Banner */}
           <div className="mt-6 pt-5 border-t border-[#f5ebe1] grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">

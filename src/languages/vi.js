@@ -376,6 +376,7 @@ const vi = {
         tabColumns: 'Cột Tài Chính',
         tabWave: 'Sóng Dòng Tiền',
         noRevenue: 'Chưa có dữ liệu dòng tiền ghi nhận trong năm',
+        selectedMonth: 'Tháng đang xem', transactions: 'giao dịch', chartType: 'Kiểu biểu đồ', chartDescription: 'Biểu đồ doanh thu theo tháng trong 12 tháng gần nhất', scrollChart: 'Cuộn ngang để xem đầy đủ biểu đồ', chartHint: 'Di chuột, chạm hoặc dùng bàn phím để xem chi tiết từng tháng. Trên màn hình nhỏ, vuốt ngang để xem đủ biểu đồ.', loading: 'Đang tải dữ liệu biểu đồ…',
         tooltipMonth: 'Tháng',
         tooltipTotal: 'Doanh thu:',
         tooltipTx: 'Giao dịch:',

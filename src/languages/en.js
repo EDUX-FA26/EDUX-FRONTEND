@@ -376,6 +376,7 @@ const en = {
         tabColumns: 'Financial Pillars',
         tabWave: 'Cash Flow Wave',
         noRevenue: 'No transaction data recorded for this period',
+        selectedMonth: 'Selected month', transactions: 'transactions', chartType: 'Chart type', chartDescription: 'Monthly revenue for the last 12 months', scrollChart: 'Scroll horizontally to view the entire chart', chartHint: 'Hover, tap or use the keyboard to inspect a month. On smaller screens, swipe to see the entire chart.', loading: 'Loading chart data…',
         tooltipMonth: 'Month',
         tooltipTotal: 'Revenue:',
         tooltipTx: 'Transactions:',
