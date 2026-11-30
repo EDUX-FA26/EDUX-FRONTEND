@@ -87,6 +87,125 @@ function formatBytes(bytes?: number): string {
 }
 
 /* ==========================================================================
+   HELPER: BUILD & SORT GITHUB-STYLE FILE TREE
+   ========================================================================== */
+
+function sortTreeNodes(nodes: ZipTreeNode[]): ZipTreeNode[] {
+  nodes.sort((a, b) => {
+    if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+  for (const node of nodes) {
+    if (node.type === 'folder' && node.children) {
+      sortTreeNodes(node.children);
+    }
+  }
+  return nodes;
+}
+
+export function buildFileTree(nodes: ZipTreeNode[]): ZipTreeNode[] {
+  if (!nodes || nodes.length === 0) return [];
+
+  // Thu thập toàn bộ file lá (kể cả trường hợp input bị phẳng hoặc lồng sẵn)
+  const leafFiles: ZipTreeNode[] = [];
+  const collectFiles = (list: ZipTreeNode[]) => {
+    for (const item of list) {
+      if (item.type === 'folder' && item.children && item.children.length > 0) {
+        collectFiles(item.children);
+      } else if (item.type === 'file') {
+        leafFiles.push(item);
+      }
+    }
+  };
+  collectFiles(nodes);
+
+  const rootNodes: ZipTreeNode[] = [];
+  const folderMap: Record<string, ZipTreeNode> = {};
+
+  const ensureFolder = (folderPath: string, folderName: string, parentPath: string | null): ZipTreeNode => {
+    if (folderMap[folderPath]) return folderMap[folderPath];
+    const folderNode: ZipTreeNode = {
+      id: `node-${folderPath.replace(/[^a-zA-Z0-9]/g, '-')}`,
+      name: folderName,
+      path: folderPath,
+      type: 'folder',
+      children: []
+    };
+    folderMap[folderPath] = folderNode;
+    if (!parentPath) {
+      rootNodes.push(folderNode);
+    } else {
+      const parentParts = parentPath.split('/');
+      const parentNode = ensureFolder(
+        parentPath,
+        parentParts[parentParts.length - 1],
+        parentParts.length > 1 ? parentParts.slice(0, -1).join('/') : null
+      );
+      parentNode.children!.push(folderNode);
+    }
+    return folderNode;
+  };
+
+  for (const fileNode of leafFiles) {
+    const rawPath = (fileNode.path || fileNode.name || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+    if (!rawPath || rawPath.endsWith('/')) continue;
+
+    const parts = rawPath.split('/').filter(Boolean);
+    if (parts.length === 0) continue;
+    if (parts.some((p) => p === '__MACOSX' || p === '.DS_Store')) continue;
+
+    const fileName = parts[parts.length - 1];
+    const extension =
+      fileNode.extension ||
+      (fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '');
+
+    const normalizedFile: ZipTreeNode = {
+      ...fileNode,
+      id: fileNode.id || `node-${rawPath.replace(/[^a-zA-Z0-9]/g, '-')}`,
+      name: fileName,
+      path: rawPath,
+      type: 'file',
+      extension
+    };
+
+    if (parts.length === 1) {
+      rootNodes.push(normalizedFile);
+    } else {
+      const parentPath = parts.slice(0, -1).join('/');
+      const parentFolder = ensureFolder(
+        parentPath,
+        parts[parts.length - 2],
+        parts.length > 2 ? parts.slice(0, -2).join('/') : null
+      );
+      parentFolder.children!.push(normalizedFile);
+    }
+  }
+
+  return sortTreeNodes(rootNodes);
+}
+
+export function getDefaultExpandedFolderPaths(
+  nodes: ZipTreeNode[],
+  selectedFile: ZipTreeNode | null
+): Set<string> {
+  const expanded = new Set<string>();
+  // Mở sẵn các thư mục cấp gốc
+  for (const node of nodes) {
+    if (node.type === 'folder') {
+      expanded.add(node.path);
+    }
+  }
+  // Mở sẵn toàn bộ nhánh cha của file đang chọn
+  if (selectedFile?.path) {
+    const parts = selectedFile.path.split('/').filter(Boolean);
+    for (let i = 1; i < parts.length; i++) {
+      expanded.add(parts.slice(0, i).join('/'));
+    }
+  }
+  return expanded;
+}
+
+/* ==========================================================================
    MAIN COMPONENT: SubmissionFileViewer
    ========================================================================== */
 
@@ -98,11 +217,22 @@ export default function SubmissionFileViewer({
   onCloseAiAnnotationBanner,
   className = ''
 }: SubmissionFileViewerProps) {
+  const initialTree = useMemo(() => {
+    if (!file) return [];
+    const isZip = file.fileType === 'zip' || file.name.toLowerCase().endsWith('.zip');
+    if (isZip && file.extractedTree && file.extractedTree.length > 0) {
+      return buildFileTree(file.extractedTree);
+    }
+    return [];
+  }, [file]);
+
   // Tree state for ZIP files
-  const [treeNodes, setTreeNodes] = useState<ZipTreeNode[]>([]);
+  const [treeNodes, setTreeNodes] = useState<ZipTreeNode[]>(initialTree);
   const [isLoadingZip, setIsLoadingZip] = useState(false);
-  const [expandedFolderPaths, setExpandedFolderPaths] = useState<Set<string>>(new Set(['src', 'src/auth', 'src/services']));
-  const [selectedFile, setSelectedFile] = useState<ZipTreeNode | null>(null);
+  const [selectedFile, setSelectedFile] = useState<ZipTreeNode | null>(() => findFirstCodeFile(initialTree));
+  const [expandedFolderPaths, setExpandedFolderPaths] = useState<Set<string>>(() =>
+    getDefaultExpandedFolderPaths(initialTree, findFirstCodeFile(initialTree))
+  );
   const [searchFilter, setSearchFilter] = useState('');
   const [hasCopied, setHasCopied] = useState(false);
   const [dynamicTextContent, setDynamicTextContent] = useState<string | null>(null);
@@ -112,6 +242,7 @@ export default function SubmissionFileViewer({
     if (!file) {
       setTreeNodes([]);
       setSelectedFile(null);
+      setExpandedFolderPaths(new Set());
       setDynamicTextContent(null);
       return;
     }
@@ -119,23 +250,26 @@ export default function SubmissionFileViewer({
     const isZip = file.fileType === 'zip' || file.name.toLowerCase().endsWith('.zip');
     const isCode = file.fileType === 'code' || /\.(ts|tsx|js|jsx|py|java|cpp|c|cs|html|css|json|md|txt|sql|xml|yml|yaml)$/i.test(file.name);
 
+    const applyZipTree = (rawNodes: ZipTreeNode[]) => {
+      const builtTree = buildFileTree(rawNodes || []);
+      const firstFile = findFirstCodeFile(builtTree);
+      setTreeNodes(builtTree);
+      setSelectedFile(firstFile || null);
+      setExpandedFolderPaths(getDefaultExpandedFolderPaths(builtTree, firstFile));
+    };
+
     if (isZip) {
       if (file.extractedTree && file.extractedTree.length > 0) {
-        setTreeNodes(file.extractedTree);
-        const firstFile = findFirstCodeFile(file.extractedTree);
-        setSelectedFile(firstFile || null);
+        applyZipTree(file.extractedTree);
       } else if (file.rawFile) {
         setIsLoadingZip(true);
         parseZipFileToTree(file.rawFile)
-          .then((nodes) => {
-            const finalNodes = nodes || [];
-            setTreeNodes(finalNodes);
-            setSelectedFile(findFirstCodeFile(finalNodes) || null);
-          })
+          .then((nodes) => applyZipTree(nodes || []))
           .catch((err) => {
             console.warn('Error parsing rawFile ZIP:', err);
             setTreeNodes([]);
             setSelectedFile(null);
+            setExpandedFolderPaths(new Set());
           })
           .finally(() => setIsLoadingZip(false));
       } else if (file.url) {
@@ -146,20 +280,18 @@ export default function SubmissionFileViewer({
             return res.blob();
           })
           .then((blob) => parseZipFileToTree(blob))
-          .then((nodes) => {
-            const finalNodes = nodes || [];
-            setTreeNodes(finalNodes);
-            setSelectedFile(findFirstCodeFile(finalNodes) || null);
-          })
+          .then((nodes) => applyZipTree(nodes || []))
           .catch((err) => {
             console.warn('Could not fetch or parse ZIP from file.url:', err);
             setTreeNodes([]);
             setSelectedFile(null);
+            setExpandedFolderPaths(new Set());
           })
           .finally(() => setIsLoadingZip(false));
       } else {
         setTreeNodes([]);
         setSelectedFile(null);
+        setExpandedFolderPaths(new Set());
       }
     } else if (isCode) {
       if (file.textContent) {
@@ -389,6 +521,10 @@ export default function SubmissionFileViewer({
                 <div className="p-4 text-center text-slate-400 text-xs">
                   Không tìm thấy file nào trong thư mục.
                 </div>
+              ) : searchFilter.trim() && !hasMatchingChild(treeNodes, searchFilter.trim()) ? (
+                <div className="p-4 text-center text-slate-400 text-xs">
+                  Không tìm thấy file phù hợp với "{searchFilter.trim()}".
+                </div>
               ) : (
                 treeNodes.map((node) => (
                   <TreeNodeItem
@@ -540,13 +676,21 @@ function TreeNodeItem({
   filterText
 }: TreeNodeItemProps) {
   const isFolder = node.type === 'folder';
-  const isExpanded = expandedPaths.has(node.path);
+  const trimmedFilter = filterText.trim().toLowerCase();
+  const hasMatchingDescendant = Boolean(
+    trimmedFilter && node.children && hasMatchingChild(node.children, trimmedFilter)
+  );
+  // Khi đang gõ Filter files..., tự động mở toàn bộ thư mục chứa tệp khớp từ khóa
+  const isExpanded = trimmedFilter
+    ? hasMatchingDescendant || expandedPaths.has(node.path)
+    : expandedPaths.has(node.path);
   const isSelected = selectedFile?.path === node.path;
 
-  // Filter logic
-  const matchesFilter = filterText
-    ? node.name.toLowerCase().includes(filterText.toLowerCase()) ||
-      (node.children && hasMatchingChild(node.children, filterText))
+  // Filter logic: khớp tên file/thư mục hoặc đường dẫn, hoặc có nhánh con khớp
+  const matchesFilter = trimmedFilter
+    ? node.name.toLowerCase().includes(trimmedFilter) ||
+      node.path.toLowerCase().includes(trimmedFilter) ||
+      hasMatchingDescendant
     : true;
 
   if (!matchesFilter) return null;
@@ -561,7 +705,7 @@ function TreeNodeItem({
             onSelectFile(node);
           }
         }}
-        style={{ paddingLeft: `${level * 14 + 6}px` }}
+        style={{ paddingLeft: `${level * 14 + 8}px` }}
         className={`flex items-center gap-1.5 py-1 px-2 rounded-md cursor-pointer transition text-xs font-mono truncate ${
           isSelected
             ? 'bg-indigo-50 text-indigo-700 font-bold border-l-2 border-indigo-600'
@@ -570,7 +714,7 @@ function TreeNodeItem({
       >
         {isFolder ? (
           <>
-            <span className="text-slate-400 hover:text-slate-600 p-0.5">
+            <span className="text-slate-400 hover:text-slate-600 p-0.5 shrink-0">
               {isExpanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
             </span>
             {isExpanded ? (
@@ -578,7 +722,7 @@ function TreeNodeItem({
             ) : (
               <Folder size={14} className="text-amber-500 shrink-0" />
             )}
-            <span className="truncate">{node.name}</span>
+            <span className="truncate font-medium">{node.name}</span>
           </>
         ) : (
           <>
@@ -591,7 +735,7 @@ function TreeNodeItem({
 
       {/* Render children if folder is open */}
       {isFolder && isExpanded && node.children && (
-        <div className="border-l border-slate-200/60 ml-2">
+        <div className="border-l border-slate-200 ml-2">
           {node.children.map((child) => (
             <TreeNodeItem
               key={child.id}
@@ -611,9 +755,12 @@ function TreeNodeItem({
 }
 
 function hasMatchingChild(children: ZipTreeNode[], filter: string): boolean {
+  const q = filter.trim().toLowerCase();
+  if (!q) return true;
   return children.some(
     (c) =>
-      c.name.toLowerCase().includes(filter.toLowerCase()) ||
-      (c.children && hasMatchingChild(c.children, filter))
+      c.name.toLowerCase().includes(q) ||
+      c.path.toLowerCase().includes(q) ||
+      (c.children && hasMatchingChild(c.children, q))
   );
 }

@@ -470,29 +470,55 @@ const delay = (ms: number = 300) => new Promise((resolve) => setTimeout(resolve,
 export async function parseZipFileToTree(fileOrBlob: File | Blob): Promise<ZipTreeNode[]> {
   try {
     const zip = await JSZip.loadAsync(fileOrBlob);
-    const rootNodes: Record<string, ZipTreeNode> = {};
-    const pathMap: Record<string, ZipTreeNode> = {};
+    const rootNodes: ZipTreeNode[] = [];
+    const folderMap: Record<string, ZipTreeNode> = {};
+
+    const ensureFolder = (folderPath: string, folderName: string, parentPath: string | null): ZipTreeNode => {
+      if (folderMap[folderPath]) return folderMap[folderPath];
+      const folderNode: ZipTreeNode = {
+        id: `node-${folderPath.replace(/[^a-zA-Z0-9]/g, '-')}`,
+        name: folderName,
+        path: folderPath,
+        type: 'folder',
+        children: []
+      };
+      folderMap[folderPath] = folderNode;
+      if (!parentPath) {
+        rootNodes.push(folderNode);
+      } else {
+        const grandParentParts = parentPath.split('/');
+        const parentNode = ensureFolder(
+          parentPath,
+          grandParentParts[grandParentParts.length - 1],
+          grandParentParts.length > 1 ? grandParentParts.slice(0, -1).join('/') : null
+        );
+        parentNode.children!.push(folderNode);
+      }
+      return folderNode;
+    };
 
     const entries = Object.keys(zip.files).sort();
 
     for (const relativePath of entries) {
       const zipEntry = zip.files[relativePath];
-      const cleanPath = relativePath.replace(/\/$/, '');
-      const parts = cleanPath.split('/');
-      const isFolder = zipEntry.dir;
+      if (zipEntry.dir || relativePath.endsWith('/')) continue;
+
+      const normalizedPath = relativePath.replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+      if (!normalizedPath) continue;
+
+      const parts = normalizedPath.split('/').filter(Boolean);
+      if (parts.length === 0) continue;
+
+      // Bỏ qua thư mục/tệp rác hệ thống (__MACOSX/, .DS_Store)
+      if (parts.some((p) => p === '__MACOSX' || p === '.DS_Store')) continue;
+
       const fileName = parts[parts.length - 1];
-
-      if (!fileName) continue;
-
-      let extension = '';
-      if (!isFolder && fileName.includes('.')) {
-        extension = fileName.split('.').pop()?.toLowerCase() || '';
-      }
+      const extension = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
 
       let content = '';
       // Chỉ đọc nội dung text/code cho các đuôi phổ biến để tiết kiệm RAM
       const textExtensions = ['ts', 'js', 'jsx', 'tsx', 'py', 'java', 'html', 'css', 'json', 'md', 'txt', 'sql', 'yml', 'yaml', 'xml'];
-      if (!isFolder && textExtensions.includes(extension)) {
+      if (textExtensions.includes(extension)) {
         try {
           content = await zipEntry.async('string');
         } catch {
@@ -500,33 +526,39 @@ export async function parseZipFileToTree(fileOrBlob: File | Blob): Promise<ZipTr
         }
       }
 
-      const node: ZipTreeNode = {
-        id: `node-${cleanPath.replace(/[^a-zA-Z0-9]/g, '-')}`,
+      const fileNode: ZipTreeNode = {
+        id: `node-${normalizedPath.replace(/[^a-zA-Z0-9]/g, '-')}`,
         name: fileName,
-        path: cleanPath,
-        type: isFolder ? 'folder' : 'file',
-        extension: isFolder ? undefined : extension,
+        path: normalizedPath,
+        type: 'file',
+        extension,
         size: (zipEntry as any)?._data ? (zipEntry as any)._data.uncompressedSize : undefined,
-        children: isFolder ? [] : undefined,
-        content: isFolder ? undefined : content
+        content
       };
 
-      pathMap[cleanPath] = node;
-
       if (parts.length === 1) {
-        rootNodes[cleanPath] = node;
+        rootNodes.push(fileNode);
       } else {
         const parentPath = parts.slice(0, -1).join('/');
-        const parentNode = pathMap[parentPath];
-        if (parentNode && parentNode.children) {
-          parentNode.children.push(node);
-        } else {
-          rootNodes[cleanPath] = node;
-        }
+        const parentFolder = ensureFolder(parentPath, parts[parts.length - 2], parts.length > 2 ? parts.slice(0, -2).join('/') : null);
+        parentFolder.children!.push(fileNode);
       }
     }
 
-    return Object.values(rootNodes);
+    const sortNodes = (nodes: ZipTreeNode[]): ZipTreeNode[] => {
+      nodes.sort((a, b) => {
+        if (a.type !== b.type) return a.type === 'folder' ? -1 : 1;
+        return a.name.localeCompare(b.name);
+      });
+      for (const n of nodes) {
+        if (n.type === 'folder' && n.children) {
+          sortNodes(n.children);
+        }
+      }
+      return nodes;
+    };
+
+    return sortNodes(rootNodes);
   } catch (err) {
     console.warn('Could not parse actual ZIP file, falling back to mock file tree structure.', err);
     return MOCK_ZIP_TREE_CASE_1;
