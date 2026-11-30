@@ -113,6 +113,16 @@ export interface RubricScores {
   [key: string]: any;
 }
 
+export const EMPTY_RUBRIC_SCORES: RubricScores = {
+  decomposition: 0,
+  pattern_recognition: 0,
+  abstraction: 0,
+  algorithmic_thinking: 0,
+  reflection: 0,
+  pattern: 0,
+  algorithmic: 0,
+};
+
 export const DEFAULT_RUBRIC_SCORES: RubricScores = {
   decomposition: 1.6,
   pattern_recognition: 1.6,
@@ -273,6 +283,7 @@ export interface LecturerAcademicEvaluationProps {
   noAiUsed?: boolean;
   noAiNote?: string;
   initialRubrics?: RubricScores;
+  hasInitialGrade?: boolean;
   initialFeedback?: string;
   initialAiCompliance?: AiComplianceStatus;
   savedEvaluation?: any;
@@ -330,7 +341,8 @@ export default function LecturerAcademicEvaluation({
   auditData,
   noAiUsed: noAiUsedProp,
   noAiNote: noAiNoteProp,
-  initialRubrics = DEFAULT_RUBRIC_SCORES,
+  initialRubrics = EMPTY_RUBRIC_SCORES,
+  hasInitialGrade = false,
   initialFeedback = '',
   initialAiCompliance = 'compliant',
   savedEvaluation,
@@ -845,33 +857,36 @@ export default function LecturerAcademicEvaluation({
     });
   }, [currentScope, aiDeclarations]);
 
-  // Chuẩn hóa Rubric chuyên môn thang 10 theo đúng 5 tiêu chí Rubric gốc (mỗi tiêu chí max 2.0đ, tổng 10.0đ)
+  // Chuẩn hóa Rubric chuyên môn thang 10 theo đúng 5 tiêu chí Rubric gốc (chưa chấm mặc định = 0)
   const normalizedInitialRubrics: RubricScores = useMemo(() => {
     if (initialRubrics) {
-      const decomp = initialRubrics.decomposition ?? initialRubrics.DECOMPOSITION;
-      const pattern = initialRubrics.pattern_recognition ?? initialRubrics.PATTERN_RECOGNITION ?? initialRubrics.pattern;
-      const abstraction = initialRubrics.abstraction ?? initialRubrics.ABSTRACTION;
-      const algo = initialRubrics.algorithmic_thinking ?? initialRubrics.ALGORITHMIC_THINKING ?? initialRubrics.algorithmic;
-      const reflection = initialRubrics.reflection ?? initialRubrics.REFLECTION;
+      const decomp = initialRubrics.decomposition ?? initialRubrics.DECOMPOSITION ?? initialRubrics.PROBLEM_ABSTRACTION;
+      const pattern = initialRubrics.pattern_recognition ?? initialRubrics.PATTERN_RECOGNITION ?? initialRubrics.pattern ?? initialRubrics.IMPLEMENTATION_QUALITY;
+      const abstraction = initialRubrics.abstraction ?? initialRubrics.ABSTRACTION ?? initialRubrics.CRITICAL_EVALUATION;
+      const algo = initialRubrics.algorithmic_thinking ?? initialRubrics.ALGORITHMIC_THINKING ?? initialRubrics.algorithmic ?? initialRubrics.AI_INTERACTION;
+      const reflection = initialRubrics.reflection ?? initialRubrics.REFLECTION ?? initialRubrics.METACOGNITIVE_REFLECTION;
 
       if (decomp !== undefined || pattern !== undefined || abstraction !== undefined || algo !== undefined || reflection !== undefined) {
         return {
-          decomposition: decomp ?? 1.6,
-          pattern_recognition: pattern ?? 1.6,
-          abstraction: abstraction ?? 1.6,
-          algorithmic_thinking: algo ?? 1.3,
-          reflection: reflection ?? 1.3,
-          pattern: pattern ?? 1.6,
-          algorithmic: algo ?? 1.3,
-          ...initialRubrics
+          ...EMPTY_RUBRIC_SCORES,
+          ...initialRubrics,
+          decomposition: decomp ?? 0,
+          pattern_recognition: pattern ?? 0,
+          abstraction: abstraction ?? 0,
+          algorithmic_thinking: algo ?? 0,
+          reflection: reflection ?? 0,
+          pattern: pattern ?? 0,
+          algorithmic: algo ?? 0,
         };
       }
 
       // Nếu có 3 tiêu chí cũ, quy đổi sang 5 tiêu chí mới
       if (initialRubrics.core_requirements !== undefined || initialRubrics.technical_quality !== undefined) {
         const sum = (initialRubrics.core_requirements || 0) + (initialRubrics.technical_quality || 0) + (initialRubrics.code_clean || 0);
-        const ratio = sum > 0 ? sum / 10 : 0.78;
+        const ratio = sum > 0 ? sum / 10 : 0;
         return {
+          ...EMPTY_RUBRIC_SCORES,
+          ...initialRubrics,
           decomposition: parseFloat((2.0 * ratio).toFixed(1)),
           pattern_recognition: parseFloat((2.0 * ratio).toFixed(1)),
           abstraction: parseFloat((2.0 * ratio).toFixed(1)),
@@ -879,25 +894,33 @@ export default function LecturerAcademicEvaluation({
           reflection: parseFloat((2.0 * ratio).toFixed(1)),
           pattern: parseFloat((2.0 * ratio).toFixed(1)),
           algorithmic: parseFloat((2.0 * ratio).toFixed(1)),
-          ...initialRubrics
         };
       }
     }
-    return {
-      decomposition: 1.6,
-      pattern_recognition: 1.6,
-      abstraction: 1.6,
-      algorithmic_thinking: 1.3,
-      reflection: 1.3,
-      pattern: 1.6,
-      algorithmic: 1.3,
-      ...DEFAULT_RUBRIC_SCORES
-    };
+    return { ...EMPTY_RUBRIC_SCORES };
   }, [initialRubrics]);
 
   // Rubric Scores State (Thang 10 điểm chuyên môn)
   const isUserModifiedRef = React.useRef(false);
   const [scores, setScores] = useState<RubricScores>(normalizedInitialRubrics);
+  const [hasAiGradedInSession, setHasAiGradedInSession] = useState<boolean>(false);
+  const [hasManualScoreInput, setHasManualScoreInput] = useState<boolean>(false);
+
+  const hasSavedAiEvaluation = useMemo(() => {
+    if (!savedEvaluation || typeof savedEvaluation !== 'object') return false;
+    return Boolean(
+      savedEvaluation.rubric_scores ||
+      savedEvaluation.total_score != null ||
+      savedEvaluation.total_score_10 != null ||
+      savedEvaluation.overall_verdict ||
+      savedEvaluation.ai_verdict ||
+      savedEvaluation.summary ||
+      (Array.isArray(savedEvaluation.grading_breakdown) && savedEvaluation.grading_breakdown.length > 0)
+    );
+  }, [savedEvaluation]);
+
+  const hasAiEvaluationData = Boolean(hasSavedAiEvaluation || hasAiGradedInSession);
+  const hasGradedData = Boolean(hasInitialGrade || hasAiEvaluationData || hasManualScoreInput);
 
   // Academic Feedback State (Chỉ lưu nhận xét chính thức của giảng viên)
   const [academicFeedback, setAcademicFeedback] = useState<string>(initialFeedback || '');
@@ -916,6 +939,8 @@ export default function LecturerAcademicEvaluation({
   // Khi activeSubmissionId thay đổi, reset cờ người dùng tự sửa và nạp feedback chính thức
   React.useEffect(() => {
     isUserModifiedRef.current = false;
+    setHasAiGradedInSession(false);
+    setHasManualScoreInput(false);
     setAcademicFeedback(initialFeedback || '');
   }, [activeSubmissionId]);
 
@@ -958,7 +983,17 @@ export default function LecturerAcademicEvaluation({
   const [vivaQuestions, setVivaQuestions] = useState<VivaQuestion[]>([]);
 
   // AI Verdict Text State: Tách biệt hoàn toàn với Academic Feedback của Giảng viên
-  const [aiVerdictText, setAiVerdictText] = useState<string>('');
+  const [aiVerdictText, setAiVerdictText] = useState<string>(() => {
+    if (!savedEvaluation) return '';
+    const rawText =
+      savedEvaluation.overall_verdict ||
+      savedEvaluation.summary ||
+      savedEvaluation.ai_verdict ||
+      savedEvaluation.evaluation_data?.overall_verdict ||
+      savedEvaluation.evaluation_data?.summary ||
+      '';
+    return rawText ? formatCleanVietnamese(rawText) : '';
+  });
   const overallAiFeedback = aiVerdictText;
   const setOverallAiFeedback = setAiVerdictText;
   const aiVerdict = aiVerdictText;
@@ -1124,6 +1159,7 @@ export default function LecturerAcademicEvaluation({
   // Update Rubric Score
   const handleUpdateRubric = (key: keyof RubricScores, val: string | number, maxScore: number = 2.0) => {
     isUserModifiedRef.current = true;
+    setHasManualScoreInput(true);
     const numVal = typeof val === 'number' ? val : parseFloat(val);
     const validVal = isNaN(numVal) ? 0 : Math.min(maxScore, Math.max(0, parseFloat(numVal.toFixed(1))));
     setScores((prev) => {
@@ -1146,6 +1182,7 @@ export default function LecturerAcademicEvaluation({
   // Khớp từng tiêu chí với AI theo cấu hình động
   const applyAiSuggestion = () => {
     isUserModifiedRef.current = true;
+    setHasManualScoreInput(true);
     const newScores: RubricScores = { ...scores };
     activeCriteriaList.forEach((crit) => {
       const targetScore = Number((crit.max * 0.78).toFixed(1));
@@ -1180,31 +1217,33 @@ export default function LecturerAcademicEvaluation({
       if (savedEvaluation.rubric_reasonings) {
         setRubricReasonings(savedEvaluation.rubric_reasonings);
       }
-      if (savedEvaluation.rubric_scores) {
-        const hyd = { ...savedEvaluation.rubric_scores };
-        if (isZeroAi) {
-          hyd.ai_interaction = 0;
-          hyd.reflection = 0;
-          hyd.algorithmic_thinking = 0;
-          hyd.algorithmic = 0;
+      if (!hasInitialGrade) {
+        if (savedEvaluation.rubric_scores) {
+          const hyd = { ...savedEvaluation.rubric_scores };
+          if (isZeroAi) {
+            hyd.ai_interaction = 0;
+            hyd.reflection = 0;
+            hyd.algorithmic_thinking = 0;
+            hyd.algorithmic = 0;
+          }
+          setScores((prev) => ({ ...prev, ...hyd }));
+        } else if (Array.isArray(savedEvaluation.grading_breakdown)) {
+          const newSc: RubricScores = { ...scores };
+          savedEvaluation.grading_breakdown.forEach((item: any) => {
+            const val = Number(item.awarded_score ?? item.score ?? 0);
+            const mapped = CANONICAL_RUBRIC_MAP[item.criterion_key];
+            if (mapped) newSc[mapped] = val;
+            newSc[String(item.criterion_key).toLowerCase()] = val;
+            newSc[String(item.criterion_key).toUpperCase()] = val;
+          });
+          if (isZeroAi) {
+            newSc.ai_interaction = 0;
+            newSc.reflection = 0;
+            newSc.algorithmic_thinking = 0;
+            newSc.algorithmic = 0;
+          }
+          setScores(newSc);
         }
-        setScores((prev) => ({ ...prev, ...hyd }));
-      } else if (Array.isArray(savedEvaluation.grading_breakdown)) {
-        const newSc: RubricScores = { ...scores };
-        savedEvaluation.grading_breakdown.forEach((item: any) => {
-          const val = Number(item.awarded_score ?? item.score ?? 0);
-          const mapped = CANONICAL_RUBRIC_MAP[item.criterion_key];
-          if (mapped) newSc[mapped] = val;
-          newSc[String(item.criterion_key).toLowerCase()] = val;
-          newSc[String(item.criterion_key).toUpperCase()] = val;
-        });
-        if (isZeroAi) {
-          newSc.ai_interaction = 0;
-          newSc.reflection = 0;
-          newSc.algorithmic_thinking = 0;
-          newSc.algorithmic = 0;
-        }
-        setScores(newSc);
       }
     } else {
       setVivaQuestions([]);
@@ -1212,7 +1251,7 @@ export default function LecturerAcademicEvaluation({
       setAiVerdictText('');
       setRubricReasonings({});
     }
-  }, [savedEvaluation]);
+  }, [savedEvaluation, hasInitialGrade]);
 
   const handleAuditWithAi = async (options: { force?: boolean; applyScores?: boolean } = {}) => {
     const { force = true, applyScores = true } = options;
@@ -1313,7 +1352,8 @@ export default function LecturerAcademicEvaluation({
         // Cập nhật state điểm và giải trình
         setScores(newScores);
         setRubricReasonings(newReasons);
-      } else if (aiData.rubric_reasonings) {
+        setHasAiGradedInSession(true);
+      } else if (aiData.rubric_reasonings && hasAiEvaluationData) {
         setRubricReasonings((prev) => ({ ...prev, ...aiData.rubric_reasonings }));
       }
 
@@ -1325,26 +1365,28 @@ export default function LecturerAcademicEvaluation({
         setAuditIntegrity(aiData.audit_integrity);
       }
 
-      const verdict = aiData.overall_verdict || aiData.ai_verdict || aiData.overall_feedback || '';
-      if (verdict) {
-        const cleanVerdict = formatCleanVietnamese(verdict);
-        setAiVerdictText(cleanVerdict);
-      }
+      if (applyScores || hasAiEvaluationData) {
+        const verdict = aiData.overall_verdict || aiData.ai_verdict || aiData.overall_feedback || '';
+        if (verdict) {
+          const cleanVerdict = formatCleanVietnamese(verdict);
+          setAiVerdictText(cleanVerdict);
+        }
 
-      // 2b. Cập nhật danh sách chủ đề cần củng cố do AI đề xuất
-      if (Array.isArray(aiData.recommended_topics) && aiData.recommended_topics.length > 0) {
-        setReviewTopics(
-          aiData.recommended_topics.map((t: any) => ({
-            id: t.topic_id || t.id,
-            topic_id: t.topic_id || t.id,
-            name: t.name || t.topic_name || '',
-            description: t.description || t.reason || '',
-            reason: t.reason || '',
-            priority: (t.priority || 'high').toLowerCase(),
-            status: 'pending_review',
-            isSelected: true,
-          }))
-        );
+        // 2b. Cập nhật danh sách chủ đề cần củng cố do AI đề xuất
+        if (Array.isArray(aiData.recommended_topics) && aiData.recommended_topics.length > 0) {
+          setReviewTopics(
+            aiData.recommended_topics.map((t: any) => ({
+              id: t.topic_id || t.id,
+              topic_id: t.topic_id || t.id,
+              name: t.name || t.topic_name || '',
+              description: t.description || t.reason || '',
+              reason: t.reason || '',
+              priority: (t.priority || 'high').toLowerCase(),
+              status: 'pending_review',
+              isSelected: true,
+            }))
+          );
+        }
       }
 
       // 3. Điểm số và nhận xét đã tự động cập nhật trực tiếp lên giao diện (không bật toast làm vướng màn hình)
@@ -1597,8 +1639,9 @@ export default function LecturerAcademicEvaluation({
 
           <button
             type="button"
-            disabled={isPublishing || isSaving}
+            disabled={isPublishing || isSaving || !hasGradedData}
             onClick={handlePublishGrade}
+            title={!hasGradedData ? 'Nhấn AI Grade hoặc chấm điểm tiêu chí trước khi công bố' : undefined}
             className="flex items-center gap-1.5 px-3.5 py-1 bg-gradient-to-r from-orange-500 to-amber-500 text-white rounded-lg text-xs font-bold hover:opacity-95 shadow-md shadow-orange-500/20 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
           >
             {isPublishing ? (
@@ -1609,7 +1652,7 @@ export default function LecturerAcademicEvaluation({
             ) : (
               <>
                 <Send size={11} />
-                <span>{`Công bố điểm (${totalScore.toFixed(2)} / 10)`}</span>
+                <span>{hasGradedData ? `Công bố điểm (${totalScore.toFixed(2)} / 10)` : 'Công bố điểm (-- / 10)'}</span>
               </>
             )}
           </button>
@@ -2026,8 +2069,11 @@ export default function LecturerAcademicEvaluation({
                 </div>
 
                 <div className="inline-flex items-baseline justify-center border-2 border-indigo-200 bg-indigo-50/30 rounded-2xl px-12 py-3 shadow-xs">
-                  <span id="final-score" className="text-4xl font-extrabold text-slate-800">
-                    {totalScore.toFixed(2)}
+                  <span
+                    id="final-score"
+                    className={`text-4xl font-extrabold ${hasGradedData ? 'text-slate-800' : 'text-slate-400'}`}
+                  >
+                    {hasGradedData ? totalScore.toFixed(2) : '--'}
                   </span>
                   <span className="text-slate-400 font-semibold text-sm ml-1.5">/ 10</span>
                 </div>
@@ -2078,8 +2124,18 @@ export default function LecturerAcademicEvaluation({
                 </p>
               </div>
 
+              {/* Placeholder khi chưa bấm AI Grade */}
+              {!hasAiEvaluationData && (
+                <div className="p-3.5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 flex items-center gap-2.5 text-xs text-slate-500 shrink-0">
+                  <Sparkles size={15} className="text-indigo-500 shrink-0" />
+                  <span>
+                    Nhấn <strong>&apos;AI Grade&apos;</strong> để hệ thống phân tích bài nộp và gợi ý điểm theo Rubric.
+                  </span>
+                </div>
+              )}
+
               {/* Khối tích hợp: Kết luận Thanh tra & Nhận xét Tổng quan từ AI */}
-              {aiVerdictText && (
+              {hasAiEvaluationData && aiVerdictText && (
                 <div className="p-4 bg-gradient-to-r from-purple-50/90 via-indigo-50/70 to-blue-50/50 border border-purple-200/90 rounded-2xl text-xs text-purple-950 shadow-xs shrink-0 animate-in fade-in space-y-2.5">
                   <div className="flex items-start justify-between gap-2 pb-2 border-b border-purple-100">
                     <div className="flex items-center gap-2">
@@ -2112,8 +2168,8 @@ export default function LecturerAcademicEvaluation({
                 </div>
               )}
 
-              {/* KHỐI CHỦ ĐỀ TRỌNG TÂM CẦN ÔN TẬP (RECOMMENDED TOPICS TO IMPROVE) - CHỈ HIỂN THỊ KHI MÔN HỌC CÓ CẤU HÌNH TOPICS */}
-              {hasCourseTopics && (
+              {/* KHỐI CHỦ ĐỀ TRỌNG TÂM CẦN ÔN TẬP (RECOMMENDED TOPICS TO IMPROVE) - CHỈ HIỂN THỊ KHI MÔN HỌC CÓ CẤU HÌNH TOPICS VÀ ĐÃ CHẠY AI GRADE */}
+              {hasCourseTopics && hasAiEvaluationData && (
                 <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs shrink-0 space-y-3.5 transition-all">
                   <div className="flex items-start justify-between gap-2.5 pb-2.5 border-b border-slate-100 flex-wrap">
                     <div className="flex items-start gap-2.5 min-w-0 flex-1">
@@ -2343,7 +2399,7 @@ export default function LecturerAcademicEvaluation({
                             type="button"
                             onClick={() => handleUpdateRubric(crit.key, pillVal, crit.max)}
                             className={`px-2 py-0.5 text-[10px] rounded font-semibold transition cursor-pointer ${
-                              Math.abs(currentVal - pillVal) < 0.01
+                              hasGradedData && Math.abs(currentVal - pillVal) < 0.01
                                 ? `${crit.activeBg} text-white font-bold shadow-xs`
                                 : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-100'
                             }`}
@@ -2462,16 +2518,17 @@ export default function LecturerAcademicEvaluation({
                     ĐIỂM CHÍNH THỨC CỦA BÀI NỘP:
                   </span>
                   <div className="text-right">
-                    <span className="text-xl font-extrabold text-indigo-600 font-mono">
-                      {totalScore.toFixed(2)}
+                    <span className={`text-xl font-extrabold font-mono ${hasGradedData ? 'text-indigo-600' : 'text-slate-400'}`}>
+                      {hasGradedData ? totalScore.toFixed(2) : '--'}
                     </span>
                     <span className="text-xs text-slate-400 font-semibold ml-1">/ 10.00</span>
                   </div>
                 </div>
                 <button
                   type="button"
-                  disabled={isPublishing || isSaving}
+                  disabled={isPublishing || isSaving || !hasGradedData}
                   onClick={handlePublishGrade}
+                  title={!hasGradedData ? 'Nhấn AI Grade hoặc chấm điểm tiêu chí trước khi công bố' : undefined}
                   className="w-full py-3 px-4 bg-gradient-to-r from-orange-500 via-amber-500 to-orange-600 hover:opacity-95 text-white rounded-xl text-xs font-bold shadow-md shadow-orange-500/25 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isPublishing ? (
@@ -2482,7 +2539,7 @@ export default function LecturerAcademicEvaluation({
                   ) : (
                     <>
                       <Send size={14} />
-                      <span>{`CÔNG BỐ ĐIỂM CHÍNH THỨC (${totalScore.toFixed(2)} / 10)`}</span>
+                      <span>{hasGradedData ? `CÔNG BỐ ĐIỂM CHÍNH THỨC (${totalScore.toFixed(2)} / 10)` : 'CÔNG BỐ ĐIỂM CHÍNH THỨC (-- / 10)'}</span>
                     </>
                   )}
                 </button>

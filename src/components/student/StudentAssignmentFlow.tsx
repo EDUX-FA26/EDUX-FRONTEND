@@ -38,7 +38,6 @@ import {
   Undo2,
   Cloud,
   CheckCheck,
-  Loader2,
   Info,
   RotateCcw
 } from 'lucide-react';
@@ -71,6 +70,8 @@ export type AiTool =
   | string;
 
 export type AiDecision =
+  | 'NOT_DECLARED'
+  | 'Not Declared'
   | 'Accepted Directly'
   | 'Partially Modified'
   | 'Heavily Modified'
@@ -175,12 +176,15 @@ export interface SubmissionData {
   /** Multi-scope: array of named scopes, each with its own 5-rubric declarations */
   scopes?: AiScope[];
   score?: number | null;
+  previousScore?: number | null;
   grade?: any;
   rubrics?: any;
   no_ai_used?: boolean;
   noAiUsed?: boolean;
   no_ai_note?: string | null;
   noAiNote?: string | null;
+  resubmitReason?: string | null;
+  resubmitRequestedAt?: string | null;
 }
 
 export interface SanityCheckResult {
@@ -256,11 +260,18 @@ export const AI_TOOLS: AiTool[] = [
   'Other',
 ];
 
+export const NOT_DECLARED_DECISION = 'NOT_DECLARED';
+
 export const AI_DECISIONS: string[] = [
   'Accepted Directly',
   'Partially Modified',
   'Heavily Modified',
   'Rejected / Reference Only',
+];
+
+export const DECISION_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: NOT_DECLARED_DECISION, label: 'Not Declared' },
+  ...AI_DECISIONS.map((dec) => ({ value: dec, label: dec })),
 ];
 
 export const getActiveRubricKeys = (rubricConfigs?: any[]): RubricKey[] => {
@@ -314,7 +325,7 @@ export const INITIAL_DECLARATIONS: Record<RubricKey, AiDeclarationRubric> = {
     title: RUBRIC_METADATA.decomposition.title,
     description: RUBRIC_METADATA.decomposition.description,
     aiTool: '',
-    decision: '',
+    decision: NOT_DECLARED_DECISION,
     prompt: '',
     responseSummary: '',
     reflection: '',
@@ -325,7 +336,7 @@ export const INITIAL_DECLARATIONS: Record<RubricKey, AiDeclarationRubric> = {
     title: RUBRIC_METADATA.pattern.title,
     description: RUBRIC_METADATA.pattern.description,
     aiTool: '',
-    decision: '',
+    decision: NOT_DECLARED_DECISION,
     prompt: '',
     responseSummary: '',
     reflection: '',
@@ -336,7 +347,7 @@ export const INITIAL_DECLARATIONS: Record<RubricKey, AiDeclarationRubric> = {
     title: RUBRIC_METADATA.abstraction.title,
     description: RUBRIC_METADATA.abstraction.description,
     aiTool: '',
-    decision: '',
+    decision: NOT_DECLARED_DECISION,
     prompt: '',
     responseSummary: '',
     reflection: '',
@@ -347,7 +358,7 @@ export const INITIAL_DECLARATIONS: Record<RubricKey, AiDeclarationRubric> = {
     title: RUBRIC_METADATA.algorithmic.title,
     description: RUBRIC_METADATA.algorithmic.description,
     aiTool: '',
-    decision: '',
+    decision: NOT_DECLARED_DECISION,
     prompt: '',
     responseSummary: '',
     reflection: '',
@@ -358,7 +369,7 @@ export const INITIAL_DECLARATIONS: Record<RubricKey, AiDeclarationRubric> = {
     title: RUBRIC_METADATA.reflection.title,
     description: RUBRIC_METADATA.reflection.description,
     aiTool: '',
-    decision: '',
+    decision: NOT_DECLARED_DECISION,
     prompt: '',
     responseSummary: '',
     reflection: '',
@@ -583,6 +594,9 @@ function getDecisionBadgeStyle(decision?: string | null): {
   border: string;
 } {
   const norm = (decision || '').toLowerCase().trim();
+  if (!norm || norm === 'not declared' || norm === 'not_declared') {
+    return { bg: 'bg-slate-100', text: 'text-slate-500', border: 'border-slate-200' };
+  }
   if (norm.includes('fully') || norm.includes('accepted') || norm === 'accept') {
     return { bg: 'bg-blue-50', text: 'text-blue-700', border: 'border-blue-200' };
   }
@@ -826,6 +840,51 @@ export const AssignmentOverview: React.FC<AssignmentOverviewProps> = ({
    5. SUB-COMPONENT: AI AUDIT LOG CARD (SUMMARY VIEW)
    ========================================================================== */
 
+export function isDecisionDeclared(decision?: string | null): boolean {
+  const norm = (decision || '').trim().toLowerCase();
+  return norm.length > 0 && norm !== 'not declared' && norm !== 'not_declared';
+}
+
+export function normalizeDecisionValue(decision?: string | null): string {
+  return isDecisionDeclared(decision) ? (decision || '').trim() : NOT_DECLARED_DECISION;
+}
+
+export function isRubricTouched(item?: any): boolean {
+  if (!item || typeof item !== 'object') return false;
+  const aiTool = (item.aiTool || item.tool || '').trim();
+  const hasAiTool =
+    aiTool.length > 0 &&
+    aiTool !== 'NO_AI' &&
+    aiTool !== 'No AI used (Self-written)';
+  const hasDecision = isDecisionDeclared(item.decision || item.yourDecision);
+  const hasPrompt = (item.prompt || item.prompt_used || item.promptUsed || item.promptContent || '').trim().length > 0;
+  const hasResponse = (item.responseSummary || item.response || item.aiResponseSummary || item.ai_response_summary || item.aiResponse || '').trim().length > 0;
+  const hasReflection = (item.reflection || item.studentReflection || item.student_reflection || item.selfReflection || '').trim().length > 0;
+  return hasAiTool || hasDecision || hasPrompt || hasResponse || hasReflection;
+}
+
+export function getRubricValidationErrors(item?: any): Partial<Record<RubricFormField, string>> {
+  if (!isRubricTouched(item)) return {};
+  const errors: Partial<Record<RubricFormField, string>> = {};
+  const aiTool = (item?.aiTool || item?.tool || '').trim();
+  if (!aiTool || aiTool === 'Other' || aiTool === 'NO_AI' || aiTool === 'No AI used (Self-written)') {
+    errors.aiTool = aiTool === 'Other' ? 'Vui lòng nhập tên công cụ AI' : 'Vui lòng chọn công cụ AI';
+  }
+  if (!isDecisionDeclared(item?.decision || item?.yourDecision)) {
+    errors.decision = 'Vui lòng chọn mức độ chấp nhận kết quả AI';
+  }
+  if (!(item?.prompt || item?.prompt_used || item?.promptUsed || item?.promptContent || '').trim()) {
+    errors.prompt = 'Vui lòng nhập nội dung này';
+  }
+  if (!(item?.responseSummary || item?.response || item?.aiResponseSummary || item?.ai_response_summary || item?.aiResponse || '').trim()) {
+    errors.responseSummary = 'Vui lòng nhập nội dung này';
+  }
+  if (!(item?.reflection || item?.studentReflection || item?.student_reflection || item?.selfReflection || '').trim()) {
+    errors.reflection = 'Vui lòng nhập nội dung này';
+  }
+  return errors;
+}
+
 /**
  * Helper kiểm tra tiêu chí Rubric đã điền đầy đủ cả 3 mục text:
  * 1. prompt
@@ -838,9 +897,9 @@ export function isRubricDeclaredComplete(item?: any): boolean {
   const prompt = (item.prompt || item.prompt_used || item.promptUsed || item.promptContent || '').trim();
   const response = (item.responseSummary || item.response || item.aiResponseSummary || item.ai_response_summary || item.aiResponse || '').trim();
   const reflection = (item.reflection || item.studentReflection || item.student_reflection || item.selfReflection || '').trim();
-  const decision = (item.decision || item.yourDecision || '').trim();
-  const hasDecision = decision.length > 0 && decision.toLowerCase() !== 'not declared';
-  const isNoAi = item.aiTool === 'No AI used (Self-written)' || item.tool === 'No AI used (Self-written)';
+  const hasDecision = isDecisionDeclared(item.decision || item.yourDecision);
+  const aiTool = (item.aiTool || item.tool || '').trim();
+  const isNoAi = aiTool === 'No AI used (Self-written)';
 
   if (isNoAi) {
     return hasDecision;
@@ -1148,7 +1207,7 @@ export const AiAuditLogCard: React.FC<AiAuditLogCardProps> = ({
                     <span
                       className={`text-[10px] font-bold px-2.5 py-0.5 rounded-md border ${badge?.bg || 'bg-amber-50'} ${badge?.text || 'text-amber-700'} ${badge?.border || 'border-amber-200'}`}
                     >
-                      {item.decision}
+                      {item.decision === NOT_DECLARED_DECISION ? 'Not Declared' : item.decision}
                     </span>
                   )}
 
@@ -1282,8 +1341,10 @@ export const SubmissionStatusView: React.FC<SubmissionStatusViewProps> = ({
   };
 
   const isResubmitRequested =
+    submission?.status?.toLowerCase() === 'resubmission_requested' ||
     submission?.status?.toLowerCase() === 'resubmit_requested' ||
-    submission?.status?.toLowerCase() === 'resubmit requested';
+    submission?.status?.toLowerCase() === 'resubmit requested' ||
+    submission?.status?.toLowerCase() === 'resubmission requested';
 
   const isGraded = !isResubmitRequested && (
     submission?.status?.toUpperCase() === 'GRADED' ||
@@ -1361,6 +1422,15 @@ export const SubmissionStatusView: React.FC<SubmissionStatusViewProps> = ({
             <FileText size={15} />
             <span>📝 BỔ SUNG KHAI BÁO AI</span>
           </button>
+        ) : isResubmitRequested ? (
+          <button
+            type="button"
+            onClick={onAddOrEditClick}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold tracking-wide uppercase transition shadow-md bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-orange-500/25 cursor-pointer"
+          >
+            <RotateCcw size={15} />
+            <span>Chỉnh sửa &amp; Nộp lại bài</span>
+          </button>
         ) : isLateBlocked ? (
           <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold cursor-not-allowed select-none">
             <AlertCircle size={13} className="text-rose-500 shrink-0" />
@@ -1418,6 +1488,31 @@ export const SubmissionStatusView: React.FC<SubmissionStatusViewProps> = ({
         </div>
       )}
 
+      {/* Banner yêu cầu nộp lại từ Giảng viên */}
+      {isResubmitRequested && (
+        <div className="p-4 bg-orange-50 border border-orange-200 rounded-2xl flex items-start gap-3.5 text-orange-900 shadow-xs">
+          <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
+            <RotateCcw size={18} />
+          </div>
+          <div className="space-y-1.5 flex-1">
+            <div className="text-xs font-bold text-orange-800 uppercase tracking-wide flex items-center gap-2">
+              <span>Yêu cầu chỉnh sửa từ Giảng viên</span>
+              <span className="text-[10px] font-semibold bg-orange-200/80 text-orange-900 px-2 py-0.5 rounded-full">
+                Resubmission Requested
+              </span>
+            </div>
+            {submission.resubmitReason && (
+              <p className="text-xs text-orange-800 leading-relaxed bg-orange-100/60 rounded-lg px-3 py-2 border border-orange-200/60 whitespace-pre-line">
+                <span className="font-semibold">Lý do: </span>{submission.resubmitReason}
+              </p>
+            )}
+            <p className="text-xs text-orange-700 leading-relaxed">
+              Vui lòng chỉnh sửa bài nộp theo góp ý của Giảng viên và bấm <strong>Nộp lại bài</strong> khi hoàn tất.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Bảng thông tin trạng thái bài nộp chuẩn EduX */}
       <div className="space-y-5">
         {/* Hàng 1: SUBMISSION STATUS & SUBMISSION TIME */}
@@ -1426,15 +1521,15 @@ export const SubmissionStatusView: React.FC<SubmissionStatusViewProps> = ({
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
               SUBMISSION STATUS
             </div>
-            {isGraded ? (
+            {isResubmitRequested ? (
+              <span className="inline-flex items-center gap-1.5 bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold px-3 py-1 rounded-full">
+                <RotateCcw size={13} className="text-orange-600" />
+                <span>Yêu cầu nộp lại (Resubmission Requested)</span>
+              </span>
+            ) : isGraded ? (
               <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold px-3 py-1 rounded-full">
                 <CheckCircle2 size={13} className="text-indigo-600" />
                 <span>Graded (Đã chấm điểm)</span>
-              </span>
-            ) : isResubmitRequested ? (
-              <span className="inline-flex items-center gap-1.5 bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold px-3 py-1 rounded-full">
-                <RotateCcw size={13} className="text-orange-600" />
-                <span>Resubmit Requested (Yêu cầu nộp lại)</span>
               </span>
             ) : isDraft ? (
               <span className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-300 text-xs font-bold px-3 py-1 rounded-full">
@@ -1997,10 +2092,19 @@ interface AiToolSelectorProps {
   rubricKey?: string;
   value: string;
   onChange: (val: string) => void;
+  onBlur?: () => void;
+  hasError?: boolean;
   className?: string;
 }
 
-export const AiToolSelector: React.FC<AiToolSelectorProps> = ({ rubricKey, value, onChange, className }) => {
+export const AiToolSelector: React.FC<AiToolSelectorProps> = ({
+  rubricKey,
+  value,
+  onChange,
+  onBlur,
+  hasError = false,
+  className,
+}) => {
   const isCustom = Boolean(value && !PRESET_TOOLS.includes(value));
 
   const [isOpen, setIsOpen] = useState(false);
@@ -2037,17 +2141,21 @@ export const AiToolSelector: React.FC<AiToolSelectorProps> = ({ rubricKey, value
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        const wasActive = isOpen || isEditingOther;
         if (isEditingOther) {
           const trimmed = customDraft.trim();
           onChange(trimmed);
           setIsEditingOther(false);
         }
         setIsOpen(false);
+        if (wasActive) {
+          onBlur?.();
+        }
       }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isEditingOther, customDraft, onChange]);
+  }, [isOpen, isEditingOther, customDraft, onChange, onBlur]);
 
   const handleSelectPreset = (tool: string) => {
     setIsEditingOther(false);
@@ -2083,9 +2191,14 @@ export const AiToolSelector: React.FC<AiToolSelectorProps> = ({ rubricKey, value
                 e.preventDefault();
                 onChange(customDraft.trim());
                 setIsEditingOther(false);
+                onBlur?.();
               }
             }}
-            className="w-full px-3 py-2 pr-9 text-sm border border-purple-500 rounded-xl bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-purple-500/20"
+            className={`w-full px-3 py-2 pr-9 text-sm border rounded-xl text-slate-800 focus:outline-none focus:ring-2 ${
+              hasError
+                ? 'border-rose-500 bg-rose-50/30 focus:border-rose-500 focus:ring-rose-500/20'
+                : 'border-orange-500 bg-white focus:border-orange-500 focus:ring-orange-500/20'
+            }`}
           />
           <button
             type="button"
@@ -2110,40 +2223,169 @@ export const AiToolSelector: React.FC<AiToolSelectorProps> = ({ rubricKey, value
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white flex items-center justify-between text-left hover:border-slate-300 focus:outline-none focus:border-purple-500 cursor-pointer"
+        className={`w-full px-3 py-2 text-sm border rounded-xl flex items-center justify-between text-left transition focus:outline-none cursor-pointer ${
+          hasError
+            ? 'border-rose-500 bg-rose-50/30 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+            : isOpen
+            ? 'border-orange-500 ring-2 ring-orange-500/20 bg-white'
+            : 'border-slate-200 bg-white hover:border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20'
+        }`}
       >
-        <span className={value ? 'text-slate-800 font-medium' : 'text-slate-400'}>
+        <span className={value ? 'text-slate-800 font-medium truncate' : 'text-slate-400 truncate'}>
           {value || 'AI used'}
         </span>
-        <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 transition-transform ${
+            isOpen ? 'rotate-180 text-orange-500' : 'text-slate-400'
+          }`}
+        />
       </button>
 
       {isOpen && (
         <div className="absolute z-30 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg py-1 overflow-hidden">
-          {PRESET_TOOLS.map((tool) => (
-            <button
-              key={tool}
-              type="button"
-              onClick={() => handleSelectPreset(tool)}
-              className="w-full px-3 py-2 text-sm text-left flex items-center justify-between hover:bg-slate-50 text-slate-700 cursor-pointer"
-            >
-              <span>{tool}</span>
-              {value === tool && <Check className="w-4 h-4 text-purple-600" />}
-            </button>
-          ))}
+          {PRESET_TOOLS.map((tool) => {
+            const isSelected = value === tool;
+            return (
+              <button
+                key={tool}
+                type="button"
+                onClick={() => handleSelectPreset(tool)}
+                className={`w-full px-3 py-2 text-sm text-left flex items-center justify-between transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-orange-50/70 text-orange-700 font-medium'
+                    : 'text-slate-700 hover:bg-orange-50 hover:text-orange-700'
+                }`}
+              >
+                <span>{tool}</span>
+                {isSelected && <Check className="w-4 h-4 text-orange-600 shrink-0" />}
+              </button>
+            );
+          })}
 
           {/* Nút Other luôn bắt sự kiện click để mở lại ô input bất cứ lúc nào */}
           <button
             type="button"
             onClick={handleOpenOtherInput}
-            className="w-full px-3 py-2 text-sm text-left flex items-center justify-between hover:bg-purple-50 text-purple-700 font-medium border-t border-slate-100 cursor-pointer"
+            className={`w-full px-3 py-2 text-sm text-left flex items-center justify-between border-t border-slate-100 transition-colors cursor-pointer ${
+              isCustom
+                ? 'bg-orange-50/70 text-orange-700 font-medium'
+                : 'text-slate-700 hover:bg-orange-50 hover:text-orange-700'
+            }`}
           >
             <span className="flex items-center gap-1.5">
               <Edit3 className="w-3.5 h-3.5" />
               {customDraft.trim() ? `Other (${customDraft.trim()})` : 'Other (Nhập tên AI khác...)'}
             </span>
-            {isCustom && <Check className="w-4 h-4 text-purple-600" />}
+            {isCustom && <Check className="w-4 h-4 text-orange-600 shrink-0" />}
           </button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface AiDecisionSelectorProps {
+  rubricKey?: string;
+  value: string;
+  onChange: (val: string) => void;
+  onBlur?: () => void;
+  hasError?: boolean;
+  className?: string;
+}
+
+export const AiDecisionSelector: React.FC<AiDecisionSelectorProps> = ({
+  rubricKey,
+  value,
+  onChange,
+  onBlur,
+  hasError = false,
+  className,
+}) => {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setIsOpen(false);
+  }, [rubricKey]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        if (isOpen) {
+          setIsOpen(false);
+          onBlur?.();
+        }
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen, onBlur]);
+
+  const normalizedValue = normalizeDecisionValue(value);
+  const isNotDeclared = normalizedValue === NOT_DECLARED_DECISION;
+  const matchedOption = DECISION_OPTIONS.find((opt) => opt.value === normalizedValue);
+  const displayLabel = matchedOption ? matchedOption.label : normalizedValue;
+
+  return (
+    <div ref={containerRef} className={`relative w-full ${className || ''}`}>
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className={`w-full px-3 py-2 text-sm border rounded-xl flex items-center justify-between text-left transition focus:outline-none cursor-pointer ${
+          hasError
+            ? 'border-rose-500 bg-rose-50/30 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/20'
+            : isOpen
+            ? 'border-orange-500 ring-2 ring-orange-500/20 bg-white'
+            : 'border-slate-200 bg-white hover:border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20'
+        }`}
+      >
+        <span className={isNotDeclared ? 'text-slate-500 truncate' : 'text-slate-800 font-medium truncate'}>
+          {displayLabel}
+        </span>
+        <ChevronDown
+          className={`w-4 h-4 shrink-0 transition-transform ${
+            isOpen ? 'rotate-180 text-orange-500' : 'text-slate-400'
+          }`}
+        />
+      </button>
+
+      {isOpen && (
+        <div className="absolute z-30 mt-1.5 w-full bg-white border border-slate-200 rounded-xl shadow-lg py-1 overflow-hidden">
+          {DECISION_OPTIONS.map((opt) => {
+            const isSelected = normalizedValue === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => {
+                  setIsOpen(false);
+                  onChange(opt.value);
+                }}
+                className={`w-full px-3 py-2 text-sm text-left flex items-center justify-between transition-colors cursor-pointer ${
+                  isSelected
+                    ? 'bg-orange-50/70 text-orange-700 font-medium'
+                    : 'text-slate-700 hover:bg-orange-50 hover:text-orange-700'
+                }`}
+              >
+                <span>{opt.label}</span>
+                {isSelected && <Check className="w-4 h-4 text-orange-600 shrink-0" />}
+              </button>
+            );
+          })}
+
+          {!isNotDeclared && !DECISION_OPTIONS.some((opt) => opt.value === normalizedValue) && (
+            <button
+              type="button"
+              onClick={() => {
+                setIsOpen(false);
+                onChange(normalizedValue);
+              }}
+              className="w-full px-3 py-2 text-sm text-left flex items-center justify-between bg-orange-50/70 text-orange-700 font-medium cursor-pointer"
+            >
+              <span>{normalizedValue}</span>
+              <Check className="w-4 h-4 text-orange-600 shrink-0" />
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -2157,7 +2399,7 @@ function makeDefaultDeclarations(): Record<RubricKey, AiDeclarationRubric> {
     result[k] = {
       ...INITIAL_DECLARATIONS[k],
       aiTool: '',
-      decision: '',
+      decision: NOT_DECLARED_DECISION,
       isModified: false,
     };
   });
@@ -2175,6 +2417,12 @@ function makeDefaultScope(idx: number): AiScope {
     description: '',
     declarations: makeDefaultDeclarations(),
   };
+}
+
+export interface RubricValidationFocusTarget {
+  scopeIdx: number;
+  rubricKey: RubricKey;
+  timestamp: number;
 }
 
 interface AiRubricFormProps {
@@ -2198,6 +2446,8 @@ interface AiRubricFormProps {
   onNoAiUsedChange?: (val: boolean) => void;
   noAiNote?: string;
   onNoAiNoteChange?: (val: string) => void;
+  showValidationErrors?: boolean;
+  validationFocusTarget?: RubricValidationFocusTarget | null;
 }
 
 export const AiRubricForm: React.FC<AiRubricFormProps> = ({
@@ -2219,6 +2469,8 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
   onNoAiUsedChange,
   noAiNote = '',
   onNoAiNoteChange,
+  showValidationErrors = false,
+  validationFocusTarget = null,
 }) => {
   const [activeScopeIdx, setActiveScopeIdx] = useState(0);
   const rubricKeys: RubricKey[] = useMemo(() => {
@@ -2227,12 +2479,26 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
   }, [activeRubricKeys, rubricConfigs]);
 
   const [activeKey, setActiveKey] = useState<RubricKey>(rubricKeys[0] || 'decomposition');
+  const [blurredFields, setBlurredFields] = useState<Record<string, boolean>>({});
+  const rubricDetailRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!rubricKeys.includes(activeKey)) {
       setActiveKey(rubricKeys[0] || 'decomposition');
     }
   }, [rubricKeys, activeKey]);
+
+  useEffect(() => {
+    if (!validationFocusTarget) return;
+    const boundedScopeIdx = Math.max(0, Math.min(validationFocusTarget.scopeIdx, Math.max(0, scopes.length - 1)));
+    setActiveScopeIdx(boundedScopeIdx);
+    if (rubricKeys.includes(validationFocusTarget.rubricKey)) {
+      setActiveKey(validationFocusTarget.rubricKey);
+    }
+    requestAnimationFrame(() => {
+      rubricDetailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  }, [validationFocusTarget]);
 
   const tabsContainerRef = useRef<HTMLDivElement | null>(null);
   const [isDraggingTabs, setIsDraggingTabs] = useState(false);
@@ -2350,9 +2616,60 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
     onScopesChange(next);
   };
 
+  const handleClearRubric = (key: RubricKey) => {
+    const next = scopes.map((s, i) => {
+      if (i !== safeIdx) return s;
+      const meta = RUBRIC_METADATA[key];
+      const resetItem: AiDeclarationRubric = {
+        rubricKey: key,
+        title: meta.title,
+        description: meta.description,
+        aiTool: '',
+        decision: NOT_DECLARED_DECISION,
+        prompt: '',
+        responseSummary: '',
+        reflection: '',
+        isCompleted: false,
+        isModified: false,
+      };
+      return { ...s, declarations: { ...s.declarations, [key]: resetItem } };
+    });
+    setBlurredFields((prev) => {
+      const updated = { ...prev };
+      const prefix = `${safeIdx}::${key}::`;
+      Object.keys(updated).forEach((k) => {
+        if (k.startsWith(prefix)) delete updated[k];
+      });
+      return updated;
+    });
+    onScopesChange(next);
+  };
+
+  const markFieldBlurred = (key: RubricKey, field: RubricFormField) => {
+    const currentItem = declarations[key];
+    if (!isRubricTouched(currentItem)) return;
+    setBlurredFields((prev) => ({
+      ...prev,
+      [`${safeIdx}::${key}::${field}`]: true,
+    }));
+  };
+
   const activeMeta = RUBRIC_METADATA[activeKey];
   const activeItem = declarations[activeKey];
   const ActiveIcon = activeMeta.icon;
+
+  const activeRawErrors = getRubricValidationErrors(activeItem);
+  const isActiveFieldErrorVisible = (field: RubricFormField): boolean => {
+    if (!activeRawErrors[field]) return false;
+    return showValidationErrors || Boolean(blurredFields[`${safeIdx}::${activeKey}::${field}`]);
+  };
+  const activeVisibleErrors: Partial<Record<RubricFormField, string>> = {
+    aiTool: isActiveFieldErrorVisible('aiTool') ? activeRawErrors.aiTool : undefined,
+    decision: isActiveFieldErrorVisible('decision') ? activeRawErrors.decision : undefined,
+    prompt: isActiveFieldErrorVisible('prompt') ? activeRawErrors.prompt : undefined,
+    responseSummary: isActiveFieldErrorVisible('responseSummary') ? activeRawErrors.responseSummary : undefined,
+    reflection: isActiveFieldErrorVisible('reflection') ? activeRawErrors.reflection : undefined,
+  };
 
   const currentIdx = rubricKeys.indexOf(activeKey);
   const completedCount = rubricKeys.filter((k) => isRubricDeclaredComplete(declarations[k])).length;
@@ -2499,6 +2816,10 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
           >
             {scopes.map((scope, idx) => {
               const scopeCompleted = rubricKeys.filter(k => isRubricDeclaredComplete(scope.declarations[k])).length;
+              const scopeHasError = showValidationErrors && rubricKeys.some((k) => {
+                const d = scope.declarations?.[k];
+                return isRubricTouched(d) && Object.keys(getRubricValidationErrors(d)).length > 0;
+              });
               const isActive = idx === safeIdx;
               return (
                 <button
@@ -2512,9 +2833,14 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer whitespace-nowrap shrink-0 border select-none ${
                     isActive
                       ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                      : scopeHasError
+                      ? 'bg-rose-50 text-rose-700 border-rose-300 hover:border-rose-400'
                       : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300 hover:text-indigo-600'
                   }`}
                 >
+                  {scopeHasError && (
+                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" aria-hidden="true" />
+                  )}
                   <span>{scope.scope_title || scope.title || `Khai báo ${idx + 1}`}</span>
                   <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${
                     isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
@@ -2612,6 +2938,14 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
       </div>
 
 
+      {/* Note hướng dẫn khai báo linh hoạt */}
+      <div className="bg-amber-50/70 border border-amber-200/80 text-slate-700 rounded-xl px-3.5 py-2.5 text-xs flex items-start gap-2.5 leading-relaxed">
+        <Info size={15} className="text-amber-600 shrink-0 mt-0.5" />
+        <p>
+          <strong>Lưu ý khai báo:</strong> Chỉ cần khai báo ở những tiêu chí có sử dụng AI. Nếu bạn tự thực hiện thủ công hoàn toàn ở tiêu chí nào, hãy giữ nguyên trạng thái mặc định (<strong>Not Declared</strong>) và không cần điền thêm thông tin.
+        </p>
+      </div>
+
       <div className="grid grid-cols-12 gap-5 items-start w-full min-w-0">
         {/* Danh sách 5 Rubrics bên trái */}
         <div className="col-span-12 md:col-span-4 min-w-0 space-y-2">
@@ -2619,16 +2953,16 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
             const meta = RUBRIC_METADATA[key];
             const item = declarations[key];
             const isActive = activeKey === key;
-            const isDone = isRubricDeclaredComplete(item);
-            const isEdited = item?.isModified;
-            const hasAnyText = Boolean(
-              (item?.prompt || '').trim() ||
-              (item?.responseSummary || '').trim() ||
-              (item?.reflection || '').trim() ||
-              ((item?.decision || '').trim() && item.decision !== 'Not Declared') ||
-              (item?.aiTool || '').trim()
+            const isTouched = isRubricTouched(item);
+            const itemErrors = getRubricValidationErrors(item);
+            const hasMissingFields = isTouched && Object.keys(itemErrors).length > 0;
+            const hasBlurredError = (Object.keys(itemErrors) as RubricFormField[]).some(
+              (f) => Boolean(blurredFields[`${safeIdx}::${key}::${f}`])
             );
-            const isPartially = hasAnyText && !isDone;
+            const isErrorState = hasMissingFields && (showValidationErrors || hasBlurredError);
+            const isDone = isRubricDeclaredComplete(item) && !hasMissingFields;
+            const isEdited = item?.isModified;
+            const isPartially = isTouched && !isDone;
 
             return (
               <div
@@ -2636,11 +2970,15 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
                 onClick={() => setActiveKey(key)}
                 className={`saf-rubric-item ${
                   isActive ? 'saf-rubric-item--active' : ''
+                } ${
+                  isErrorState ? 'saf-rubric-item--error border-rose-400' : ''
                 }`}
               >
                 <span
                   className={`w-6 h-6 rounded-full font-bold text-xs flex items-center justify-center shrink-0 mt-0.5 ${
-                    isDone
+                    isErrorState
+                      ? 'bg-rose-500 text-white'
+                      : isDone
                       ? 'bg-emerald-500 text-white'
                       : isActive
                       ? 'bg-blue-600 text-white'
@@ -2649,21 +2987,35 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
                       : 'bg-slate-100 text-slate-500'
                   }`}
                 >
-                  {isDone ? <Check size={12} /> : index + 1}
+                  {isErrorState ? '!' : isDone ? <Check size={12} /> : index + 1}
                 </span>
 
                 <div className="leading-tight min-w-0 flex-1">
-                  <div
-                    className={`text-xs font-bold truncate ${
-                      isActive ? 'text-blue-900' : 'text-slate-700'
-                    }`}
-                  >
-                    {meta.title}
+                  <div className="flex items-center justify-between gap-1.5">
+                    <div
+                      className={`text-xs font-bold truncate ${
+                        isErrorState
+                          ? 'text-rose-800'
+                          : isActive
+                          ? 'text-blue-900'
+                          : 'text-slate-700'
+                      }`}
+                    >
+                      {meta.title}
+                    </div>
+                    {isErrorState && (
+                      <span
+                        className="w-2 h-2 rounded-full bg-rose-500 shrink-0"
+                        title="Thiếu thông tin khai báo"
+                      />
+                    )}
                   </div>
-                  <div className="flex items-center justify-between mt-1">
+                  <div className="flex items-center justify-between mt-1 gap-1.5">
                     <span
                       className={`text-[10px] uppercase font-semibold ${
-                        isDone
+                        isErrorState
+                          ? 'text-rose-600 font-bold'
+                          : isDone
                           ? 'text-emerald-600 font-bold'
                           : isEdited
                           ? 'text-amber-600 font-bold'
@@ -2672,9 +3024,17 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
                           : 'text-slate-400'
                       }`}
                     >
-                      {isDone ? 'DECLARED' : isEdited ? 'EDITED' : isPartially ? 'INCOMPLETE' : 'NOT DECLARED'}
+                      {isErrorState
+                        ? 'THIẾU THÔNG TIN'
+                        : isDone
+                        ? 'DECLARED'
+                        : isEdited
+                        ? 'EDITED'
+                        : isPartially
+                        ? 'INCOMPLETE'
+                        : 'NOT DECLARED'}
                     </span>
-                    <span className="text-[9px] text-slate-400 font-mono">
+                    <span className="text-[9px] text-slate-400 font-mono truncate">
                       {item?.aiTool || ''}
                     </span>
                   </div>
@@ -2685,26 +3045,42 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
         </div>
 
         {/* Form chi tiết bên phải */}
-        <div className="col-span-12 md:col-span-8 min-w-0 bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5 space-y-4">
-          <div className="flex items-start gap-3 border-b border-slate-200/80 pb-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm shrink-0">
-              <ActiveIcon size={20} />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-xs font-bold text-slate-800">
-                  {activeMeta.title}
-                </h4>
-                {activeItem?.isModified && (
-                  <span className="bg-amber-100 text-amber-800 text-[9px] font-bold px-1.5 py-0.5 rounded">
-                    Modified
-                  </span>
-                )}
+        <div
+          ref={rubricDetailRef}
+          className="col-span-12 md:col-span-8 min-w-0 bg-slate-50/70 border border-slate-200/80 rounded-2xl p-5 space-y-4"
+        >
+          <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm shrink-0">
+                <ActiveIcon size={20} />
               </div>
-              <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
-                {activeMeta.description}
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h4 className="text-xs font-bold text-slate-800">
+                    {activeMeta.title}
+                  </h4>
+                  {activeItem?.isModified && (
+                    <span className="bg-amber-100 text-amber-800 text-[9px] font-bold px-1.5 py-0.5 rounded">
+                      Modified
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                  {activeMeta.description}
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={() => handleClearRubric(activeKey)}
+              disabled={!isRubricTouched(activeItem) && !(activeItem?.aiTool || '').trim() && !activeItem?.isModified}
+              title="Đặt lại tiêu chí này về mặc định (Not Declared)"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-rose-600 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
+            >
+              <RotateCcw size={12} />
+              <span>Clear</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2713,42 +3089,37 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
                 AI Tool Used <span className="text-rose-500">*</span>
               </label>
               <AiToolSelector
-                key={activeKey}
-                rubricKey={activeKey}
+                key={`${safeIdx}-${activeKey}-tool`}
+                rubricKey={`${safeIdx}-${activeKey}`}
                 value={activeItem?.aiTool || ''}
+                hasError={Boolean(activeVisibleErrors.aiTool)}
+                onBlur={() => markFieldBlurred(activeKey, 'aiTool')}
                 onChange={(val) =>
                   handleDeclarationChange(activeKey, 'aiTool', val)
                 }
               />
+              {activeVisibleErrors.aiTool && (
+                <p className="text-xs text-rose-600 mt-1">{activeVisibleErrors.aiTool}</p>
+              )}
             </div>
 
             <div>
               <label className="saf-input-label">
                 Your Decision <span className="text-rose-500">*</span>
               </label>
-              <select
-                value={activeItem?.decision || ''}
-                onChange={(e) =>
-                  handleDeclarationChange(activeKey, 'decision', e.target.value)
+              <AiDecisionSelector
+                key={`${safeIdx}-${activeKey}-decision`}
+                rubricKey={`${safeIdx}-${activeKey}`}
+                value={activeItem?.decision || NOT_DECLARED_DECISION}
+                hasError={Boolean(activeVisibleErrors.decision)}
+                onBlur={() => markFieldBlurred(activeKey, 'decision')}
+                onChange={(val) =>
+                  handleDeclarationChange(activeKey, 'decision', val)
                 }
-                className={`w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-purple-500 cursor-pointer ${
-                  !activeItem?.decision ? 'text-slate-400' : 'text-slate-800 font-medium'
-                }`}
-              >
-                <option value="" disabled hidden className="text-slate-400">
-                  Not declared
-                </option>
-                {AI_DECISIONS.map((dec) => (
-                  <option key={dec} value={dec} className="text-slate-800">
-                    {dec}
-                  </option>
-                ))}
-                {activeItem?.decision && !AI_DECISIONS.includes(activeItem.decision as any) && (
-                  <option value={activeItem.decision} className="text-slate-800">
-                    {activeItem.decision}
-                  </option>
-                )}
-              </select>
+              />
+              {activeVisibleErrors.decision && (
+                <p className="text-xs text-rose-600 mt-1">{activeVisibleErrors.decision}</p>
+              )}
             </div>
           </div>
 
@@ -2762,9 +3133,15 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
               onChange={(e) =>
                 handleDeclarationChange(activeKey, 'prompt', e.target.value)
               }
+              onBlur={() => markFieldBlurred(activeKey, 'prompt')}
               placeholder={activeMeta.placeholderPrompt}
-              className="saf-textarea"
+              className={`saf-textarea ${
+                activeVisibleErrors.prompt ? 'saf-textarea--error border-rose-500 bg-rose-50/30' : ''
+              }`}
             />
+            {activeVisibleErrors.prompt && (
+              <p className="text-xs text-rose-600 mt-1">{activeVisibleErrors.prompt}</p>
+            )}
           </div>
 
           <div>
@@ -2777,9 +3154,15 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
               onChange={(e) =>
                 handleDeclarationChange(activeKey, 'responseSummary', e.target.value)
               }
+              onBlur={() => markFieldBlurred(activeKey, 'responseSummary')}
               placeholder={activeMeta.placeholderResponse}
-              className="saf-textarea"
+              className={`saf-textarea ${
+                activeVisibleErrors.responseSummary ? 'saf-textarea--error border-rose-500 bg-rose-50/30' : ''
+              }`}
             />
+            {activeVisibleErrors.responseSummary && (
+              <p className="text-xs text-rose-600 mt-1">{activeVisibleErrors.responseSummary}</p>
+            )}
           </div>
 
           <div>
@@ -2793,9 +3176,15 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
               onChange={(e) =>
                 handleDeclarationChange(activeKey, 'reflection', e.target.value)
               }
+              onBlur={() => markFieldBlurred(activeKey, 'reflection')}
               placeholder={activeMeta.placeholderReflection}
-              className="saf-textarea"
+              className={`saf-textarea ${
+                activeVisibleErrors.reflection ? 'saf-textarea--error border-rose-500 bg-rose-50/30' : ''
+              }`}
             />
+            {activeVisibleErrors.reflection && (
+              <p className="text-xs text-rose-600 mt-1">{activeVisibleErrors.reflection}</p>
+            )}
           </div>
 
           <div className="flex items-center justify-between pt-2 border-t border-slate-200/60">
@@ -3152,8 +3541,10 @@ export default function StudentAssignmentFlow({
   }, [initialSubmission]);
 
   const isResubmitRequested =
+    submission?.status?.toLowerCase() === 'resubmission_requested' ||
     submission?.status?.toLowerCase() === 'resubmit_requested' ||
-    submission?.status?.toLowerCase() === 'resubmit requested';
+    submission?.status?.toLowerCase() === 'resubmit requested' ||
+    submission?.status?.toLowerCase() === 'resubmission requested';
 
   const isGraded = !isResubmitRequested && Boolean(
     submission?.status?.toUpperCase() === 'GRADED' ||
@@ -3174,7 +3565,8 @@ export default function StudentAssignmentFlow({
 
   // Kiểm tra hạn nộp bài
   const isDeadlinePassed = Boolean(assignment.deadlineRaw && new Date() > new Date(assignment.deadlineRaw));
-  const isLateBlocked = isDeadlinePassed && assignment.allowLateSubmission === false;
+  // Khi GV đã yêu cầu nộp lại, bỏ qua kiểm tra hạn nộp
+  const isLateBlocked = !isResubmitRequested && isDeadlinePassed && assignment.allowLateSubmission === false;
 
   // Supplement AI Declaration Mode (GV bật yêu cầu AI sau khi sinh viên đã nộp)
   const [isSupplementMode, setIsSupplementMode] = useState<boolean>(false);
@@ -3231,6 +3623,48 @@ export default function StudentAssignmentFlow({
   const [isSubmittingPayload, setIsSubmittingPayload] = useState(false);
   const [showSubmitConfirmModal, setShowSubmitConfirmModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [showRubricValidation, setShowRubricValidation] = useState(false);
+  const [validationFocusTarget, setValidationFocusTarget] = useState<RubricValidationFocusTarget | null>(null);
+
+  const validateTouchedRubrics = (): { isValid: boolean; completedCount: number } => {
+    const scopesToCheck =
+      draftScopes && draftScopes.length > 0
+        ? draftScopes
+        : [{ scopeId: 'default', title: 'Khai báo chung', description: '', declarations: draftDeclarations }];
+
+    let completedCount = 0;
+    let firstInvalidTarget: RubricValidationFocusTarget | null = null;
+
+    scopesToCheck.forEach((s, scopeIdx) => {
+      activeRubricKeys.forEach((k) => {
+        const item = s?.declarations?.[k];
+        if (isRubricTouched(item)) {
+          const errors = getRubricValidationErrors(item);
+          if (Object.keys(errors).length > 0) {
+            if (!firstInvalidTarget) {
+              firstInvalidTarget = {
+                scopeIdx,
+                rubricKey: k,
+                timestamp: Date.now(),
+              };
+            }
+            return;
+          }
+        }
+        if (isRubricDeclaredComplete(item)) {
+          completedCount++;
+        }
+      });
+    });
+
+    if (firstInvalidTarget) {
+      setShowRubricValidation(true);
+      setValidationFocusTarget(firstInvalidTarget);
+      return { isValid: false, completedCount };
+    }
+
+    return { isValid: true, completedCount };
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -3244,7 +3678,7 @@ export default function StudentAssignmentFlow({
       alert('Bài nộp này đã được giảng viên chấm điểm chính thức, không thể chỉnh sửa hoặc nộp lại.');
       return;
     }
-    if (isLateBlocked) {
+    if (isLateBlocked && !isResubmitRequested) {
       alert('Hạn nộp bài đã kết thúc và bài tập này không cho phép nộp muộn!');
       return;
     }
@@ -3273,6 +3707,8 @@ export default function StudentAssignmentFlow({
       ) as Record<RubricKey, AiDeclarationRubric>,
     })));
 
+    setShowRubricValidation(false);
+    setValidationFocusTarget(null);
     setFormStep(1);
     setViewMode('FORM');
   };
@@ -3303,26 +3739,29 @@ export default function StudentAssignmentFlow({
       ) as Record<RubricKey, AiDeclarationRubric>,
     })));
 
+    setShowRubricValidation(false);
+    setValidationFocusTarget(null);
     setFormStep(2);
     setViewMode('FORM');
   };
 
   const handleCancelForm = () => {
     setIsSupplementMode(false);
+    setShowRubricValidation(false);
+    setValidationFocusTarget(null);
     setViewMode('VIEW_STATUS');
     setFormStep(1);
   };
 
   const handleSupplementSubmit = async () => {
     let completedCount = 0;
-    if (draftScopes && draftScopes.length > 0) {
-      draftScopes.forEach(s => {
-        activeRubricKeys.forEach(k => {
-          if (isRubricDeclaredComplete(s?.declarations?.[k])) completedCount++;
-        });
-      });
-    } else {
-      completedCount = activeRubricKeys.filter(k => isRubricDeclaredComplete(draftDeclarations[k])).length;
+    if (!noAiUsed) {
+      const validation = validateTouchedRubrics();
+      if (!validation.isValid) {
+        showToast('⚠️ Vui lòng điền đầy đủ thông tin ở các tiêu chí Rubric đang được đánh dấu đỏ.');
+        return;
+      }
+      completedCount = validation.completedCount;
     }
 
     const minRequired = assignment.minAiInteractions || 1;
@@ -3581,6 +4020,10 @@ export default function StudentAssignmentFlow({
 
   const handleToggleNoAiUsed = (checked: boolean) => {
     setNoAiUsed(checked);
+    if (checked) {
+      setShowRubricValidation(false);
+      setValidationFocusTarget(null);
+    }
     triggerSaveDraftDeclarations(draftScopes, checked, noAiNote);
   };
 
@@ -3605,20 +4048,16 @@ export default function StudentAssignmentFlow({
 
     // Kiểm tra khai báo AI bắt buộc (Bỏ qua nếu sinh viên cam kết Zero-AI)
     if (assignment.aiDeclarationRequired !== false && !noAiUsed) {
-      let completedCount = 0;
-      if (draftScopes && draftScopes.length > 0) {
-        draftScopes.forEach(s => {
-          activeRubricKeys.forEach(k => {
-            if (isRubricDeclaredComplete(s?.declarations?.[k])) completedCount++;
-          });
-        });
-      } else {
-        completedCount = activeRubricKeys.filter(k => isRubricDeclaredComplete(draftDeclarations[k])).length;
+      const validation = validateTouchedRubrics();
+      if (!validation.isValid) {
+        setFormStep(2);
+        showToast('⚠️ Vui lòng điền đầy đủ thông tin ở các tiêu chí Rubric đang được đánh dấu đỏ.');
+        return;
       }
 
       const minRequired = assignment.minAiInteractions || 1;
-      if (completedCount < minRequired) {
-        alert(`Bài tập yêu cầu hoàn thiện tối thiểu ${minRequired} tiêu chí khai báo AI tương tác trước khi nộp chính thức! (Hiện có: ${completedCount})`);
+      if (validation.completedCount < minRequired) {
+        alert(`Bài tập yêu cầu hoàn thiện tối thiểu ${minRequired} tiêu chí khai báo AI tương tác trước khi nộp chính thức! (Hiện có: ${validation.completedCount})`);
         setFormStep(2);
         return;
       }
@@ -3706,6 +4145,8 @@ export default function StudentAssignmentFlow({
       };
 
       setSubmission(newSubmissionData);
+      setShowRubricValidation(false);
+      setValidationFocusTarget(null);
 
       // Tự động chuyển State về VIEW_STATUS
       setViewMode('VIEW_STATUS');
@@ -3917,27 +4358,6 @@ export default function StudentAssignmentFlow({
                           </>
                         )}
                       </div>
-
-                      {/* Pre-Submission AI Sanity Check Trigger Button */}
-                      <button
-                        type="button"
-                        onClick={handleRunSanityCheck}
-                        disabled={isSanityChecking || isUploadingFile}
-                        title="Chẩn đoán nhanh lỗi logic, độ lệch đề và khai báo AI trước khi nộp chính thức (Không ảnh hưởng đến điểm số)."
-                        className="bg-purple-50 hover:bg-purple-100 text-purple-700 border border-purple-200 rounded-xl px-2.5 py-1 text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shadow-2xs disabled:opacity-50"
-                      >
-                        {isSanityChecking ? (
-                          <>
-                            <Loader2 size={13} className="animate-spin text-purple-600" />
-                            <span>Đang kiểm tra AI...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles size={13} className="text-purple-600" />
-                            <span>Kiểm tra nhanh bằng AI</span>
-                          </>
-                        )}
-                      </button>
                     </div>
                     <p className="text-xs text-slate-500 mt-0.5">
                       {isSupplementMode ? (
@@ -4017,6 +4437,28 @@ export default function StudentAssignmentFlow({
                   />
                 )}
 
+                {/* Banner: Yêu cầu chỉnh sửa từ Giảng viên (hiển thị bên trong FORM khi resubmit) */}
+                {isResubmitRequested && (
+                  <div className="p-4 bg-orange-50 border border-orange-200 rounded-2xl flex items-start gap-3 text-orange-900 shadow-xs">
+                    <div className="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
+                      <RotateCcw size={15} />
+                    </div>
+                    <div className="space-y-1 flex-1">
+                      <div className="text-xs font-bold text-orange-800 uppercase tracking-wide">
+                        Yêu cầu chỉnh sửa từ Giảng viên — Resubmission
+                      </div>
+                      {submission.resubmitReason && (
+                        <p className="text-xs text-orange-800 leading-relaxed bg-orange-100/60 rounded-lg px-3 py-1.5 border border-orange-200/60 whitespace-pre-line">
+                          <span className="font-semibold">Lý do: </span>{submission.resubmitReason}
+                        </p>
+                      )}
+                      <p className="text-xs text-orange-700">
+                        Chỉnh sửa tệp và/hoặc khai báo AI, sau đó bấm <strong>Nộp lại bài</strong>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Form Step Body */}
                 {formStep === 1 ? (
                   <FileUploader
@@ -4055,6 +4497,8 @@ export default function StudentAssignmentFlow({
                     onNoAiUsedChange={handleToggleNoAiUsed}
                     noAiNote={noAiNote}
                     onNoAiNoteChange={handleChangeNoAiNote}
+                    showValidationErrors={showRubricValidation}
+                    validationFocusTarget={validationFocusTarget}
                   />
                 )}
               </div>
@@ -4072,10 +4516,12 @@ export default function StudentAssignmentFlow({
               </div>
               <div>
                 <h3 className="text-lg font-bold text-slate-900 tracking-tight">
-                  Xác nhận nộp bài chính thức
+                  {isResubmitRequested ? 'Xác nhận nộp lại bài (Resubmit)' : 'Xác nhận nộp bài chính thức'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Chuyển trạng thái từ bản nháp sang nộp bài hoàn tất
+                  {isResubmitRequested
+                    ? 'Nộp lại bài theo yêu cầu của Giảng viên'
+                    : 'Chuyển trạng thái từ bản nháp sang nộp bài hoàn tất'}
                 </p>
               </div>
             </div>
@@ -4139,7 +4585,7 @@ export default function StudentAssignmentFlow({
                 ) : (
                   <>
                     <CheckCircle2 size={15} />
-                    <span>Xác nhận nộp bài</span>
+                    <span>{isResubmitRequested ? 'Xác nhận nộp lại bài' : 'Xác nhận nộp bài'}</span>
                   </>
                 )}
               </button>
