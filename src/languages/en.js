@@ -36,7 +36,7 @@ const en = {
     tagline: 'ACCOUNT AUTHENTICATION',
     title: 'Welcome back to EDUX',
     subtitle: 'FPT University academic & student services portal',
-    semesterBadge: 'FALL 2025 SEMESTER • ONLINE SYSTEM',
+    semesterBadge: 'ONLINE SYSTEM',
     emailLabel: 'EMAIL / USERNAME',
     emailPlaceholder: 'email@fpt.edu.vn or username',
     passwordLabel: 'PASSWORD',

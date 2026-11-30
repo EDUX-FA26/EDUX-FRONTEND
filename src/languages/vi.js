@@ -53,7 +53,7 @@ const vi = {
     tagline: 'XÁC THỰC TÀI KHOẢN',
     title: 'Chào mừng trở lại EDUX',
     subtitle: 'Cổng thông tin đào tạo & dịch vụ sinh viên FPT University',
-    semesterBadge: 'KỲ HỌC FALL 2025 • HỆ THỐNG TRỰC TUYẾN',
+    semesterBadge: 'HỆ THỐNG TRỰC TUYẾN',
     emailLabel: 'EMAIL / TÊN ĐĂNG NHẬP',
     emailPlaceholder: 'email@fpt.edu.vn hoặc tên đăng nhập',
     passwordLabel: 'MẬT KHẨU',
