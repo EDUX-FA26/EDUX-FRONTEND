@@ -1,5 +1,24 @@
 import api from '../config/axios.config';
 
+/**
+ * Cấu hình riêng cho các tác vụ AI chạy lâu (auditRubric, AST viva, sanity-check):
+ * - Nới timeout lên 120000ms (120 giây)
+ * - Nếu có VITE_API_BASE_URL trên production, gọi trực tiếp Backend để tránh giới hạn timeout của Vercel Rewrite Proxy
+ */
+function buildLongRunningAiConfig(extraConfig = {}) {
+    const directBase = import.meta.env.VITE_API_BASE_URL?.trim();
+    const config = {
+        schoolScoped: true,
+        timeout: 120000,
+        ...extraConfig,
+    };
+    if (directBase) {
+        const normalized = directBase.replace(/\/+$/, '');
+        config.baseURL = normalized.endsWith('/api') ? normalized : `${normalized}/api`;
+    }
+    return config;
+}
+
 const SubmissionService = {
     /**
      * Nộp bài hoặc lưu nháp bài tập (tương thích ngược)
@@ -145,10 +164,11 @@ const SubmissionService = {
     },
 
     async auditRubric(submissionId, payload = {}) {
-        const response = await api.post(`/submissions/${submissionId}/ai-rubric`, payload, {
-            schoolScoped: true,
-            timeout: 60000 // Tối thiểu 60000ms (60 giây), tránh bị ngắt kết nối giữa chừng
-        });
+        const response = await api.post(
+            `/submissions/${submissionId}/ai-rubric`,
+            payload,
+            buildLongRunningAiConfig()
+        );
         return response.data;
     },
 
@@ -156,10 +176,11 @@ const SubmissionService = {
      * 3. AI Pre-submission Sanity Check (Chẩn đoán nhanh bài nháp)
      */
     async runSanityCheck(assignmentId, payload = {}) {
-        const response = await api.post(`/submissions/${assignmentId}/sanity-check`, payload, {
-            schoolScoped: true,
-            timeout: 60000 // Tối thiểu 60000ms (60 giây)
-        });
+        const response = await api.post(
+            `/submissions/${assignmentId}/sanity-check`,
+            payload,
+            buildLongRunningAiConfig()
+        );
         return response.data;
     },
 
