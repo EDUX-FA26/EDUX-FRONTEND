@@ -135,6 +135,28 @@
   box-shadow: 0 2px 8px rgba(37, 99, 235, 0.08) !important;
 }
 
+.saf-rubric-item--error {
+  border-top-color: #fb7185 !important;
+  border-right-color: #fb7185 !important;
+  border-bottom-color: #fb7185 !important;
+  border-left-color: #f43f5e !important;
+  background: rgba(255, 241, 242, 0.45) !important;
+}
+
+.saf-rubric-item--error:hover {
+  border-color: #f43f5e !important;
+  background: rgba(255, 241, 242, 0.65) !important;
+}
+
+.saf-rubric-item--active.saf-rubric-item--error {
+  border-top-color: #f43f5e !important;
+  border-right-color: #f43f5e !important;
+  border-bottom-color: #f43f5e !important;
+  border-left-color: #e11d48 !important;
+  background: rgba(255, 241, 242, 0.7) !important;
+  box-shadow: 0 2px 8px rgba(244, 63, 94, 0.12) !important;
+}
+
 /* Step 2 Form Inputs */
 .saf-input-label {
   display: block !important;
@@ -207,6 +229,16 @@
 .saf-textarea:focus {
   border-color: #2563eb !important;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+}
+
+.saf-textarea--error {
+  border-color: #f43f5e !important;
+  background-color: rgba(255, 241, 242, 0.3) !important;
+}
+
+.saf-textarea--error:focus {
+  border-color: #f43f5e !important;
+  box-shadow: 0 0 0 3px rgba(244, 63, 94, 0.15) !important;
 }
 
 .saf-textarea::placeholder {
