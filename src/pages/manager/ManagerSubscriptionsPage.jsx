@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import {
   FileText,
   Search,
@@ -18,12 +19,19 @@ import { getSubscriptions, remindSubscriptionRenewal } from "../../services/plat
 import { useLanguage } from "../../contexts/LanguageContext";
 
 export default function ManagerSubscriptionsPage() {
+  const { key } = useLocation();
+  const [params] = useSearchParams();
+  const keyword = params.get("search")?.trim().slice(0, 100) || "";
+  return <ManagerSubscriptions key={key} initialSearch={keyword} />;
+}
+
+function ManagerSubscriptions({ initialSearch }) {
   const { lang, t } = useLanguage();
   const p = t.manager.subscriptionPage;
   const common = t.superadmin.refunds;
   const [contracts, setContracts] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

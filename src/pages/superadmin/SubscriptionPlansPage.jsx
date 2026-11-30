@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useLocation } from "react-router-dom";
 import SuperadminLayout from "../../components/platform/SuperadminLayout";
 import {
   getPlans,
@@ -72,8 +73,16 @@ const DEFAULT_PLAN_FORM = {
 };
 
 export default function SubscriptionPlansPage() {
+  const { search, key } = useLocation();
+  const keyword = new URLSearchParams(search).get("search")?.trim().slice(0, 100) || "";
+  return <PlanDirectory key={key} initialSearch={keyword} />;
+}
+
+function PlanDirectory({ initialSearch }) {
   const { lang, t } = useLanguage();
   const tr = t.superadmin.plans;
+  const [search, setSearch] = useState(initialSearch);
+  const searchLabel = lang === "en" ? "Search by plan name or ID" : "Tìm theo tên hoặc mã gói";
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState({ type: "", text: "" });
@@ -187,6 +196,10 @@ export default function SubscriptionPlansPage() {
   };
 
   const totalActiveSchools = plans.reduce((sum, p) => sum + Number(p.active_school_count || 0), 0);
+  const keyword = search.trim().toLowerCase();
+  const visiblePlans = plans.filter((plan) =>
+    [plan.id, plan.name].some((field) => String(field ?? "").toLowerCase().includes(keyword))
+  );
 
   return (
     <SuperadminLayout>
@@ -241,6 +254,16 @@ export default function SubscriptionPlansPage() {
           </div>
         </div>
 
+        <div className="mb-3 flex shrink-0 flex-wrap items-center gap-2">
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)}
+            maxLength={100} aria-label={searchLabel} placeholder={searchLabel}
+            className="h-10 w-full max-w-sm rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-sm text-[var(--color-ink)]" />
+          {search && (
+            <button type="button" onClick={() => setSearch("")} className="h-10 rounded-xl border border-[var(--color-border)] px-3 text-sm">
+              {lang === "en" ? "Clear search" : "Xóa tìm kiếm"}
+            </button>
+          )}
+        </div>
         {/* Plan Cards Grid Scroll Area */}
         <div className="flex-1 min-h-0 overflow-y-auto pr-1">
           {loading ? (
@@ -248,13 +271,13 @@ export default function SubscriptionPlansPage() {
               <RefreshCw className="mx-auto h-6 w-6 animate-spin text-[#f27024] mb-2" />
               {tr.loading}
             </div>
-          ) : plans.length === 0 ? (
+          ) : visiblePlans.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-slate-500">
-              {tr.empty}
+              {keyword ? (lang === "en" ? "No plans match your search." : "Không có gói nào khớp với từ khóa.") : tr.empty}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 pb-2">
-              {plans.map((p) => {
+              {visiblePlans.map((p) => {
                 const featureList = normalizePlanFeatures(p.features);
                 return (
                   <div

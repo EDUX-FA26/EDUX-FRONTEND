@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useLocation } from "react-router-dom";
 import { useLanguage } from "../../contexts/LanguageContext";
 import SuperadminLayout from "../../components/platform/SuperadminLayout";
 import { getAuditLogs } from "../../services/platformApi";
@@ -16,12 +17,18 @@ import {
 } from "lucide-react";
 
 export default function PlatformLogsPage() {
+  const { search, key } = useLocation();
+  const keyword = new URLSearchParams(search).get("search")?.trim().slice(0, 100) || "";
+  return <PlatformAuditLog key={key} initialAction={keyword} />;
+}
+
+function PlatformAuditLog({ initialAction }) {
   const { lang, t } = useLanguage();
   const tr = t.superadmin.logs;
   const [logs, setLogs] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 15, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
-  const [actionFilter, setActionFilter] = useState("");
+  const [actionFilter, setActionFilter] = useState(initialAction);
   const [inspectingLog, setInspectingLog] = useState(null);
 
   const loadLogs = useCallback(async (page = 1) => {

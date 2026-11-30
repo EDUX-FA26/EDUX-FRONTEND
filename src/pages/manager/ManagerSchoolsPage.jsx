@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { createPortal } from "react-dom";
 import {
   Building2,
@@ -32,12 +33,19 @@ import {
 } from "../../services/platformApi";
 
 export default function ManagerSchoolsPage() {
+  const { key } = useLocation();
+  const [params] = useSearchParams();
+  const keyword = params.get("search")?.trim().slice(0, 100) || "";
+  return <ManagerSchools key={key} initialSearch={keyword} />;
+}
+
+function ManagerSchools({ initialSearch }) {
   const { lang, t } = useLanguage();
   const p = t.manager.schoolPage;
   const common = t.superadmin.refunds;
   const [schools, setSchools] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

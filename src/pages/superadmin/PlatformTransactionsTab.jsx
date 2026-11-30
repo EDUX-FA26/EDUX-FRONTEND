@@ -8,10 +8,10 @@ const formatMoney = (amount, lang) => new Intl.NumberFormat(lang === "en" ? "en-
   style: "currency", currency: "VND", maximumFractionDigits: 0,
 }).format(Number(amount || 0));
 
-export default function PlatformTransactionsTab({ reloadVersion }) {
+export default function PlatformTransactionsTab({ reloadVersion, initialSearch = "" }) {
   const { lang, t } = useLanguage();
   const tr = t.superadmin.refunds;
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
   const [data, setData] = useState({ items: [], pagination: { total: 0, totalPages: 1 } });

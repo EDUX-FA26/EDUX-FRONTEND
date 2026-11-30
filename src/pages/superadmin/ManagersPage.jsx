@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useLocation } from "react-router-dom";
 import { useLanguage } from "../../contexts/LanguageContext";
 import SuperadminLayout from "../../components/platform/SuperadminLayout";
 import EduxAlert from "../../components/common/EduxAlert";
@@ -28,12 +29,18 @@ import {
 } from "lucide-react";
 
 export default function ManagersPage() {
+  const { search, key } = useLocation();
+  const keyword = new URLSearchParams(search).get("search")?.trim().slice(0, 100) || "";
+  return <ManagerDirectory key={key} initialSearch={keyword} />;
+}
+
+function ManagerDirectory({ initialSearch }) {
   const { lang, t } = useLanguage();
   const tr = t.superadmin.managers;
   const [managers, setManagers] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [statusFilter, setStatusFilter] = useState("");
   const [message, setMessage] = useState({ type: "", text: "" });
 
