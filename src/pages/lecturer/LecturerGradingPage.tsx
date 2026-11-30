@@ -65,15 +65,15 @@ export default function LecturerGradingPage() {
     assignmentId || stateData?.assignment_id || stateData?.assignmentId || null
   );
   const [initialScores, setInitialScores] = useState<RubricScores>({
+    decomposition: 0,
+    pattern_recognition: 0,
     abstraction: 0,
-    implementation: 0,
-    verification: 0,
-    ai_interaction: 0,
-    // pattern: 0,
-    // abstraction: 0,
-    // algorithmic: 0,
+    algorithmic_thinking: 0,
     reflection: 0,
+    pattern: 0,
+    algorithmic: 0,
   });
+  const [hasInitialGrade, setHasInitialGrade] = useState<boolean>(false);
   const [initialFeedback, setInitialFeedback] = useState<string>('');
 
   useEffect(() => {
@@ -83,12 +83,15 @@ export default function LecturerGradingPage() {
         setSavedAiEvaluation(null);
         setInitialFeedback('');
         setExistingGradeId(null);
+        setHasInitialGrade(false);
         setInitialScores({
+          decomposition: 0,
+          pattern_recognition: 0,
           abstraction: 0,
-          implementation: 0,
-          verification: 0,
-          ai_interaction: 0,
+          algorithmic_thinking: 0,
           reflection: 0,
+          pattern: 0,
+          algorithmic: 0,
         });
 
         // State passed from parent listing page if available
@@ -242,43 +245,48 @@ export default function LecturerGradingPage() {
 
               // Existing Grade if already graded
               const savedRubrics = subData.rubrics || subData.grade?.rubrics;
-              const hasSavedGrade = subData.grade || subData.score != null;
+              const hasSavedGrade = Boolean(subData.grade || subData.score != null || subData.final_score != null);
+              setHasInitialGrade(hasSavedGrade);
 
               if (hasSavedGrade) {
                 const gradeObj = subData.grade || {};
                 setExistingGradeId(gradeObj.id || subData.grade_id || null);
-                const scoreNum = Number(subData.score || gradeObj.score || 0);
+                const scoreNum = Number(subData.score ?? subData.final_score ?? gradeObj.score ?? 0);
 
-                if (savedRubrics && savedRubrics.abstraction !== undefined && savedRubrics.implementation !== undefined) {
+                if (
+                  savedRubrics &&
+                  (savedRubrics.decomposition !== undefined ||
+                    savedRubrics.pattern_recognition !== undefined ||
+                    savedRubrics.pattern !== undefined ||
+                    savedRubrics.algorithmic_thinking !== undefined ||
+                    savedRubrics.algorithmic !== undefined ||
+                    savedRubrics.PROBLEM_ABSTRACTION !== undefined)
+                ) {
                   setInitialScores(savedRubrics);
-                } else if (savedRubrics && (savedRubrics.decomposition !== undefined || savedRubrics.pattern !== undefined)) {
-                  const totalOld = (savedRubrics.decomposition || 0) + (savedRubrics.pattern || 0) + (savedRubrics.abstraction || 0) + (savedRubrics.algorithmic || 0) + (savedRubrics.reflection || 0);
-                  const ratio = totalOld > 0 ? totalOld / 10 : 0;
-                  setInitialScores({
-                    abstraction: parseFloat((2.0 * ratio).toFixed(2)),
-                    implementation: parseFloat((3.0 * ratio).toFixed(2)),
-                    verification: parseFloat((2.5 * ratio).toFixed(2)),
-                    ai_interaction: parseFloat((1.5 * ratio).toFixed(2)),
-                    reflection: parseFloat((1.0 * ratio).toFixed(2)),
-                  });
+                } else if (savedRubrics && savedRubrics.abstraction !== undefined && savedRubrics.implementation !== undefined) {
+                  setInitialScores(savedRubrics);
                 } else if (savedRubrics && (savedRubrics.r1 !== undefined || savedRubrics.r2 !== undefined)) {
                   const sum = (savedRubrics.r1 || 0) + (savedRubrics.r2 || 0) + (savedRubrics.r3 || 0);
                   const ratio = sum > 0 ? sum / 10 : 0;
                   setInitialScores({
-                    abstraction: parseFloat((2.0 * ratio).toFixed(2)),
-                    implementation: parseFloat((3.0 * ratio).toFixed(2)),
-                    verification: parseFloat((2.5 * ratio).toFixed(2)),
-                    ai_interaction: parseFloat((1.5 * ratio).toFixed(2)),
+                    decomposition: parseFloat((2.0 * ratio).toFixed(2)),
+                    pattern_recognition: parseFloat((3.0 * ratio).toFixed(2)),
+                    abstraction: parseFloat((2.5 * ratio).toFixed(2)),
+                    algorithmic_thinking: parseFloat((1.5 * ratio).toFixed(2)),
                     reflection: parseFloat((1.0 * ratio).toFixed(2)),
+                    pattern: parseFloat((3.0 * ratio).toFixed(2)),
+                    algorithmic: parseFloat((1.5 * ratio).toFixed(2)),
                   });
                 } else {
                   const ratio = scoreNum > 0 ? scoreNum / 10 : 0;
                   setInitialScores({
-                    abstraction: parseFloat((2.0 * ratio).toFixed(2)),
-                    implementation: parseFloat((3.0 * ratio).toFixed(2)),
-                    verification: parseFloat((2.5 * ratio).toFixed(2)),
-                    ai_interaction: parseFloat((1.5 * ratio).toFixed(2)),
+                    decomposition: parseFloat((2.0 * ratio).toFixed(2)),
+                    pattern_recognition: parseFloat((3.0 * ratio).toFixed(2)),
+                    abstraction: parseFloat((2.5 * ratio).toFixed(2)),
+                    algorithmic_thinking: parseFloat((1.5 * ratio).toFixed(2)),
                     reflection: parseFloat((1.0 * ratio).toFixed(2)),
+                    pattern: parseFloat((3.0 * ratio).toFixed(2)),
+                    algorithmic: parseFloat((1.5 * ratio).toFixed(2)),
                   });
                 }
                 const officialFeedback = subData.grade?.lecturer_feedback || subData.grade?.feedback || subData.lecturer_feedback || subData.feedback || '';
@@ -741,6 +749,7 @@ export default function LecturerGradingPage() {
         hasCourseTopics={(courseInfo as any)?.has_course_topics}
         savedEvaluation={savedAiEvaluation}
         initialRubrics={initialScores}
+        hasInitialGrade={hasInitialGrade}
         initialFeedback={initialFeedback}
         onBack={handleBack}
         onSaveDraft={handleSaveDraft}
