@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocation, useSearchParams } from "react-router-dom";
 import {
   CreditCard,
   RotateCcw,
@@ -18,6 +19,13 @@ import ManagerExportButton from "./ManagerExportButton";
 import { useLanguage } from "../../contexts/LanguageContext";
 
 export default function ManagerPaymentsPage() {
+  const { key } = useLocation();
+  const [params] = useSearchParams();
+  const keyword = params.get("search")?.trim().slice(0, 100) || "";
+  return <ManagerPayments key={key} initialSearch={keyword} />;
+}
+
+function ManagerPayments({ initialSearch }) {
   const { lang, t } = useLanguage();
   const p = t.manager.paymentPage;
   const tr = t.superadmin.refunds;
@@ -26,7 +34,7 @@ export default function ManagerPaymentsPage() {
   // Transactions state
   const [transactions, setTransactions] = useState([]);
   const [txPagination, setTxPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
-  const [txSearch, setTxSearch] = useState("");
+  const [txSearch, setTxSearch] = useState(initialSearch);
   const [txStatusFilter, setTxStatusFilter] = useState("");
   const [txLoading, setTxLoading] = useState(true);
 

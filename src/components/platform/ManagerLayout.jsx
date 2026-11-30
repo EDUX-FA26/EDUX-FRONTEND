@@ -5,7 +5,8 @@ import { useLanguage } from "../../contexts/LanguageContext";
 import SettingsToggle from "../common/SettingsToggle";
 import { getPlatformNotifications, markPlatformNotificationRead, markAllPlatformNotificationsRead } from "../../services/platformNotificationApi";
 import { useSocket } from "../../contexts/SocketContext";
-import { FiChevronDown, FiLogOut, FiMenu, FiSearch } from "react-icons/fi";
+import { FiChevronDown, FiLogOut, FiMenu } from "react-icons/fi";
+import PlatformHeaderSearch from "./PlatformHeaderSearch";
 import {
   LayoutDashboard,
   Building2,
@@ -34,7 +35,6 @@ export default function ManagerLayout({ children }) {
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [headerSearch, setHeaderSearch] = useState("");
 
   useEffect(() => {
     setMobileSidebarOpen(false);
@@ -299,30 +299,11 @@ export default function ManagerLayout({ children }) {
                         animation: "pulse-ring 1.5s ease-in-out infinite",
                       }}
                     />
-                    {lang === "en" ? "Operations Manager Portal" : "Cổng Quản lý Vận hành (Manager)"}
+                    {lang === "en" ? "Operations Manager Portal" : "Cổng Quản lý Vận hành"}
                   </div>
                 </div>
 
-                {/* Global Search */}
-                <form
-                  className="dashboard-header-search flex-1 max-w-md lg:max-w-lg min-w-0"
-                  role="search"
-                  onSubmit={(e) => e.preventDefault()}
-                >
-                  <FiSearch className="dashboard-header-search__icon" aria-hidden="true" />
-                  <input
-                    id="manager-global-search"
-                    className="dashboard-header-search__input"
-                    type="search"
-                    value={headerSearch}
-                    onChange={(e) => setHeaderSearch(e.target.value)}
-                    placeholder={lang === "en" ? "Search schools, subscriptions, transactions..." : "Nhập để lọc trường học, hợp đồng, giao dịch..."}
-                    maxLength={100}
-                  />
-                  <button className="dashboard-header-search__submit" type="submit" aria-label={lang === "en" ? "Search" : "Tìm kiếm"}>
-                    <FiSearch aria-hidden="true" />
-                  </button>
-                </form>
+                <PlatformHeaderSearch role="manager" />
 
                 {/* Settings + Notifications + User Menu */}
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>

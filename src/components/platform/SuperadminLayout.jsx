@@ -9,7 +9,8 @@ import {
   markAsRead,
   markAllAsRead,
 } from "../../services/notification.service";
-import { FiChevronDown, FiLogOut, FiMenu, FiSearch } from "react-icons/fi";
+import { FiChevronDown, FiLogOut, FiMenu } from "react-icons/fi";
+import PlatformHeaderSearch from "./PlatformHeaderSearch";
 import {
   LayoutDashboard,
   Users,
@@ -39,7 +40,6 @@ export default function SuperadminLayout({ children }) {
   });
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const [headerSearch, setHeaderSearch] = useState("");
 
   useEffect(() => {
     setMobileSidebarOpen(false);
@@ -298,30 +298,11 @@ export default function SuperadminLayout({ children }) {
                         animation: "pulse-ring 1.5s ease-in-out infinite",
                       }}
                     />
-                    {lang === "en" ? "Superadmin" : "Quản trị Tối cao (SuperAdmin)"}
+                    {lang === "en" ? "Superadmin" : "Quản trị Tối cao"}
                   </div>
                 </div>
 
-                {/* Global Search */}
-                <form
-                  className="dashboard-header-search flex-1 max-w-md lg:max-w-lg min-w-0"
-                  role="search"
-                  onSubmit={(e) => e.preventDefault()}
-                >
-                  <FiSearch className="dashboard-header-search__icon" aria-hidden="true" />
-                  <input
-                    id="superadmin-global-search"
-                    className="dashboard-header-search__input"
-                    type="search"
-                    value={headerSearch}
-                    onChange={(e) => setHeaderSearch(e.target.value)}
-                    placeholder={lang === "en" ? "Search revenue, managers, logs..." : "Nhập để lọc doanh thu, quản lý, nhật ký..."}
-                    maxLength={100}
-                  />
-                  <button className="dashboard-header-search__submit" type="submit" aria-label={lang === "en" ? "Search" : "Tìm kiếm"}>
-                    <FiSearch aria-hidden="true" />
-                  </button>
-                </form>
+                <PlatformHeaderSearch role="superadmin" />
 
                 {/* Settings + Notifications + User Menu */}
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>

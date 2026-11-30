@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import SuperadminLayout from "../../components/platform/SuperadminLayout";
 import {
   getRefunds,
@@ -42,16 +43,24 @@ const STATUS_TABS = [
 ];
 
 export default function PlatformRefundsPage() {
+  const { key } = useLocation();
+  const [params] = useSearchParams();
+  const activeTab = params.get("tab") === "refunds" ? "refunds" : "transactions";
+  const keyword = params.get("search")?.trim().slice(0, 100) || "";
+  return <PlatformPayments key={key} activeTab={activeTab} initialSearch={keyword} />;
+}
+
+function PlatformPayments({ activeTab, initialSearch }) {
   const { t } = useLanguage();
   const tr = t.superadmin.refunds;
-  const [activeTab, setActiveTab] = useState("transactions");
+  const [, setSearchParams] = useSearchParams();
   const [transactionsReload, setTransactionsReload] = useState(0);
   const tabLabels = { "": tr.tabAll, requested: tr.tabRequested, approved: tr.tabApproved, succeeded: tr.tabSucceeded, rejected: tr.tabRejected };
   const [refunds, setRefunds] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 10, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
   const [statusTab, setStatusTab] = useState("");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(activeTab === "refunds" ? initialSearch : "");
   const [message, setMessage] = useState({ type: "", text: "" });
 
   // Action modals
@@ -82,8 +91,8 @@ export default function PlatformRefundsPage() {
   }, [statusTab, search, tr.loadError]);
 
   useEffect(() => {
-    loadRefunds(1);
-  }, [loadRefunds]);
+    if (activeTab === "refunds") loadRefunds(1);
+  }, [activeTab, loadRefunds]);
 
   const handleApprove = async (refund) => {
     if (!window.confirm(tr.confirmApprove(formatCurrency(refund.amount), refund.school_name))) return;
@@ -157,12 +166,12 @@ export default function PlatformRefundsPage() {
 
         <div className="mb-3 flex shrink-0 flex-wrap gap-2" role="tablist" aria-label={tr.title}>
           {[{ id: "transactions", label: tr.transactionsTab }, { id: "refunds", label: tr.refundsTab }].map((tab) => (
-            <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => setActiveTab(tab.id)} className={`rounded-xl px-4 py-2 text-sm font-semibold ${activeTab === tab.id ? "bg-[#f27024] text-white" : "border border-slate-200 bg-white text-slate-600"}`}>
+            <button key={tab.id} type="button" role="tab" aria-selected={activeTab === tab.id} onClick={() => { if (activeTab !== tab.id) setSearchParams({ tab: tab.id }); }} className={`rounded-xl px-4 py-2 text-sm font-semibold ${activeTab === tab.id ? "bg-[#f27024] text-white" : "border border-slate-200 bg-white text-slate-600"}`}>
               {tab.label}
             </button>
           ))}
         </div>
-        {activeTab === "transactions" ? <PlatformTransactionsTab reloadVersion={transactionsReload} /> : <>
+        {activeTab === "transactions" ? <PlatformTransactionsTab reloadVersion={transactionsReload} initialSearch={initialSearch} /> : <>
         {/* Alerts */}
         {message.text && (
           <div className="shrink-0 mb-3">
