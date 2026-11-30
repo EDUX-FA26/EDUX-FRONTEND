@@ -649,13 +649,12 @@ export default function LecturerGradingPage() {
 
   // Handle Request Resubmit
   const handleRequestResubmit = async (reason: string) => {
-    try {
-      if (submissionId) {
-        await SubmissionService.reviewSubmission(submissionId, { status: 'submitted', note: reason });
-      }
-    } catch (e) {
-      console.warn('[ART-AI] Request resubmit error:', e);
-    }
+    if (!submissionId) return;
+    await SubmissionService.reviewSubmission(submissionId, {
+      status: 'resubmission_requested',
+      resubmit_reason: reason,
+      note: reason,
+    });
     setTimeout(() => {
       handleBack();
     }, 800);

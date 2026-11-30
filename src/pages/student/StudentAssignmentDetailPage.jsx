@@ -79,10 +79,14 @@ export default function StudentAssignmentDetailPage() {
     const effectiveScore = rawEffectiveScore != null ? Number(rawEffectiveScore) : null;
     const effectiveFeedback = submission?.feedback ?? detailedSubmission?.feedback ?? '';
     const isResubmitRequested =
+        submission?.status?.toLowerCase() === 'resubmission_requested' ||
         submission?.status?.toLowerCase() === 'resubmit_requested' ||
         submission?.status?.toLowerCase() === 'resubmit requested' ||
+        submission?.status?.toLowerCase() === 'resubmission requested' ||
+        detailedSubmission?.status?.toLowerCase() === 'resubmission_requested' ||
         detailedSubmission?.status?.toLowerCase() === 'resubmit_requested' ||
-        detailedSubmission?.status?.toLowerCase() === 'resubmit requested';
+        detailedSubmission?.status?.toLowerCase() === 'resubmit requested' ||
+        detailedSubmission?.status?.toLowerCase() === 'resubmission requested';
     const isGraded = !isResubmitRequested && (
         effectiveScore != null ||
         submission?.status === 'graded' ||
@@ -218,12 +222,15 @@ export default function StudentAssignmentDetailPage() {
 
         let statusText = 'Submitted';
         if (isResubmitRequested) {
-            statusText = 'Resubmit Requested';
+            statusText = 'Resubmission Requested';
         } else if (isGraded) {
             statusText = 'Graded';
         } else if (isDraft) {
             statusText = 'Draft';
         }
+
+        const resubmitReason = submission?.resubmit_reason || detailedSubmission?.resubmit_reason || null;
+        const resubmitRequestedAt = submission?.resubmit_requested_at || detailedSubmission?.resubmit_requested_at || null;
 
         formattedSubmission = {
             id: submission.id,
@@ -240,9 +247,12 @@ export default function StudentAssignmentDetailPage() {
             noAiUsed: isNoAiUsed,
             no_ai_note: noAiNote,
             noAiNote: noAiNote,
-            score: effectiveScore,
+            score: isResubmitRequested ? null : effectiveScore,
+            previousScore: effectiveScore,
+            resubmitReason,
+            resubmitRequestedAt,
             grade: {
-                score: effectiveScore,
+                score: isResubmitRequested ? null : effectiveScore,
                 max_score: submission.max_score || detailedSubmission?.max_score || 10,
                 feedback: effectiveFeedback
             }

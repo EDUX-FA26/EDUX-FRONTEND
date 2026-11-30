@@ -169,6 +169,29 @@ const SubmissionService = {
         const response = await api.get(url, { schoolScoped: true });
         return response.data;
     },
+
+    /**
+     * Review / status-update a submission (Giảng viên: request resubmit, v.v.)
+     * PATCH /submissions/:id/review
+     */
+    async reviewSubmission(submissionId, payload = {}) {
+        const response = await api.patch(`/submissions/${submissionId}/review`, payload, {
+            schoolScoped: true,
+        });
+        return response.data;
+    },
+
+    /**
+     * Shorthand: yêu cầu sinh viên nộp lại bài
+     * PATCH /submissions/:id/review  { status: 'resubmission_requested', resubmit_reason, note }
+     */
+    async requestResubmit(submissionId, reason = '') {
+        return this.reviewSubmission(submissionId, {
+            status: 'resubmission_requested',
+            resubmit_reason: reason,
+            note: reason,
+        });
+    },
 };
 
 export default SubmissionService;

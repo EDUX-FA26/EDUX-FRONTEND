@@ -176,12 +176,15 @@ export interface SubmissionData {
   /** Multi-scope: array of named scopes, each with its own 5-rubric declarations */
   scopes?: AiScope[];
   score?: number | null;
+  previousScore?: number | null;
   grade?: any;
   rubrics?: any;
   no_ai_used?: boolean;
   noAiUsed?: boolean;
   no_ai_note?: string | null;
   noAiNote?: string | null;
+  resubmitReason?: string | null;
+  resubmitRequestedAt?: string | null;
 }
 
 export interface SanityCheckResult {
@@ -1338,8 +1341,10 @@ export const SubmissionStatusView: React.FC<SubmissionStatusViewProps> = ({
   };
 
   const isResubmitRequested =
+    submission?.status?.toLowerCase() === 'resubmission_requested' ||
     submission?.status?.toLowerCase() === 'resubmit_requested' ||
-    submission?.status?.toLowerCase() === 'resubmit requested';
+    submission?.status?.toLowerCase() === 'resubmit requested' ||
+    submission?.status?.toLowerCase() === 'resubmission requested';
 
   const isGraded = !isResubmitRequested && (
     submission?.status?.toUpperCase() === 'GRADED' ||
@@ -1417,6 +1422,15 @@ export const SubmissionStatusView: React.FC<SubmissionStatusViewProps> = ({
             <FileText size={15} />
             <span>📝 BỔ SUNG KHAI BÁO AI</span>
           </button>
+        ) : isResubmitRequested ? (
+          <button
+            type="button"
+            onClick={onAddOrEditClick}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold tracking-wide uppercase transition shadow-md bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white shadow-orange-500/25 cursor-pointer"
+          >
+            <RotateCcw size={15} />
+            <span>Chỉnh sửa &amp; Nộp lại bài</span>
+          </button>
         ) : isLateBlocked ? (
           <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-600 border border-rose-200 text-xs font-semibold cursor-not-allowed select-none">
             <AlertCircle size={13} className="text-rose-500 shrink-0" />
@@ -1474,6 +1488,31 @@ export const SubmissionStatusView: React.FC<SubmissionStatusViewProps> = ({
         </div>
       )}
 
+      {/* Banner yêu cầu nộp lại từ Giảng viên */}
+      {isResubmitRequested && (
+        <div className="p-4 bg-orange-50 border border-orange-200 rounded-2xl flex items-start gap-3.5 text-orange-900 shadow-xs">
+          <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
+            <RotateCcw size={18} />
+          </div>
+          <div className="space-y-1.5 flex-1">
+            <div className="text-xs font-bold text-orange-800 uppercase tracking-wide flex items-center gap-2">
+              <span>Yêu cầu chỉnh sửa từ Giảng viên</span>
+              <span className="text-[10px] font-semibold bg-orange-200/80 text-orange-900 px-2 py-0.5 rounded-full">
+                Resubmission Requested
+              </span>
+            </div>
+            {submission.resubmitReason && (
+              <p className="text-xs text-orange-800 leading-relaxed bg-orange-100/60 rounded-lg px-3 py-2 border border-orange-200/60 whitespace-pre-line">
+                <span className="font-semibold">Lý do: </span>{submission.resubmitReason}
+              </p>
+            )}
+            <p className="text-xs text-orange-700 leading-relaxed">
+              Vui lòng chỉnh sửa bài nộp theo góp ý của Giảng viên và bấm <strong>Nộp lại bài</strong> khi hoàn tất.
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Bảng thông tin trạng thái bài nộp chuẩn EduX */}
       <div className="space-y-5">
         {/* Hàng 1: SUBMISSION STATUS & SUBMISSION TIME */}
@@ -1482,15 +1521,15 @@ export const SubmissionStatusView: React.FC<SubmissionStatusViewProps> = ({
             <div className="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">
               SUBMISSION STATUS
             </div>
-            {isGraded ? (
+            {isResubmitRequested ? (
+              <span className="inline-flex items-center gap-1.5 bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold px-3 py-1 rounded-full">
+                <RotateCcw size={13} className="text-orange-600" />
+                <span>Yêu cầu nộp lại (Resubmission Requested)</span>
+              </span>
+            ) : isGraded ? (
               <span className="inline-flex items-center gap-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-bold px-3 py-1 rounded-full">
                 <CheckCircle2 size={13} className="text-indigo-600" />
                 <span>Graded (Đã chấm điểm)</span>
-              </span>
-            ) : isResubmitRequested ? (
-              <span className="inline-flex items-center gap-1.5 bg-orange-50 text-orange-700 border border-orange-200 text-xs font-bold px-3 py-1 rounded-full">
-                <RotateCcw size={13} className="text-orange-600" />
-                <span>Resubmit Requested (Yêu cầu nộp lại)</span>
               </span>
             ) : isDraft ? (
               <span className="inline-flex items-center gap-1.5 bg-amber-50 text-amber-800 border border-amber-300 text-xs font-bold px-3 py-1 rounded-full">
@@ -3502,8 +3541,10 @@ export default function StudentAssignmentFlow({
   }, [initialSubmission]);
 
   const isResubmitRequested =
+    submission?.status?.toLowerCase() === 'resubmission_requested' ||
     submission?.status?.toLowerCase() === 'resubmit_requested' ||
-    submission?.status?.toLowerCase() === 'resubmit requested';
+    submission?.status?.toLowerCase() === 'resubmit requested' ||
+    submission?.status?.toLowerCase() === 'resubmission requested';
 
   const isGraded = !isResubmitRequested && Boolean(
     submission?.status?.toUpperCase() === 'GRADED' ||
@@ -3524,7 +3565,8 @@ export default function StudentAssignmentFlow({
 
   // Kiểm tra hạn nộp bài
   const isDeadlinePassed = Boolean(assignment.deadlineRaw && new Date() > new Date(assignment.deadlineRaw));
-  const isLateBlocked = isDeadlinePassed && assignment.allowLateSubmission === false;
+  // Khi GV đã yêu cầu nộp lại, bỏ qua kiểm tra hạn nộp
+  const isLateBlocked = !isResubmitRequested && isDeadlinePassed && assignment.allowLateSubmission === false;
 
   // Supplement AI Declaration Mode (GV bật yêu cầu AI sau khi sinh viên đã nộp)
   const [isSupplementMode, setIsSupplementMode] = useState<boolean>(false);
@@ -3636,7 +3678,7 @@ export default function StudentAssignmentFlow({
       alert('Bài nộp này đã được giảng viên chấm điểm chính thức, không thể chỉnh sửa hoặc nộp lại.');
       return;
     }
-    if (isLateBlocked) {
+    if (isLateBlocked && !isResubmitRequested) {
       alert('Hạn nộp bài đã kết thúc và bài tập này không cho phép nộp muộn!');
       return;
     }
@@ -4395,6 +4437,28 @@ export default function StudentAssignmentFlow({
                   />
                 )}
 
+                {/* Banner: Yêu cầu chỉnh sửa từ Giảng viên (hiển thị bên trong FORM khi resubmit) */}
+                {isResubmitRequested && (
+                  <div className="p-4 bg-orange-50 border border-orange-200 rounded-2xl flex items-start gap-3 text-orange-900 shadow-xs">
+                    <div className="w-7 h-7 rounded-lg bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
+                      <RotateCcw size={15} />
+                    </div>
+                    <div className="space-y-1 flex-1">
+                      <div className="text-xs font-bold text-orange-800 uppercase tracking-wide">
+                        Yêu cầu chỉnh sửa từ Giảng viên — Resubmission
+                      </div>
+                      {submission.resubmitReason && (
+                        <p className="text-xs text-orange-800 leading-relaxed bg-orange-100/60 rounded-lg px-3 py-1.5 border border-orange-200/60 whitespace-pre-line">
+                          <span className="font-semibold">Lý do: </span>{submission.resubmitReason}
+                        </p>
+                      )}
+                      <p className="text-xs text-orange-700">
+                        Chỉnh sửa tệp và/hoặc khai báo AI, sau đó bấm <strong>Nộp lại bài</strong>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 {/* Form Step Body */}
                 {formStep === 1 ? (
                   <FileUploader
@@ -4452,10 +4516,12 @@ export default function StudentAssignmentFlow({
               </div>
               <div>
                 <h3 className="text-lg font-bold text-slate-900 tracking-tight">
-                  Xác nhận nộp bài chính thức
+                  {isResubmitRequested ? 'Xác nhận nộp lại bài (Resubmit)' : 'Xác nhận nộp bài chính thức'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  Chuyển trạng thái từ bản nháp sang nộp bài hoàn tất
+                  {isResubmitRequested
+                    ? 'Nộp lại bài theo yêu cầu của Giảng viên'
+                    : 'Chuyển trạng thái từ bản nháp sang nộp bài hoàn tất'}
                 </p>
               </div>
             </div>
@@ -4519,7 +4585,7 @@ export default function StudentAssignmentFlow({
                 ) : (
                   <>
                     <CheckCircle2 size={15} />
-                    <span>Xác nhận nộp bài</span>
+                    <span>{isResubmitRequested ? 'Xác nhận nộp lại bài' : 'Xác nhận nộp bài'}</span>
                   </>
                 )}
               </button>
