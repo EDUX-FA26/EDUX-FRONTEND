@@ -35,14 +35,13 @@ import { getSystemReports } from '../../services/report.service';
 import { broadcastNotification } from '../../services/admin.service';
 import EduxAlert from '../../components/common/EduxAlert';
 
-const numberFormat = new Intl.NumberFormat('vi-VN');
-
 export default function AdminDashboardPage() {
   const { user } = useAuth();
-  const { t, language } = useLanguage();
+  const { t, lang } = useLanguage();
   const { currentSchool, status: schoolStatus } = useSchool();
 
-  const isEn = language === 'en';
+  const isEn = lang === 'en';
+  const numberFormat = useMemo(() => new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN'), [isEn]);
   const schoolId = currentSchool?.schoolId ?? currentSchool?.id ?? null;
 
   const [data, setData] = useState(null);
@@ -1178,7 +1177,7 @@ export default function AdminDashboardPage() {
                         {isStudent ? (isEn ? 'Student' : 'Sinh viên') : (isEn ? 'Lecturer' : 'Giảng viên')}
                       </span>
                       <p className="text-[10px] text-[#8c7166] mt-0.5">
-                        {u.created_at ? new Date(u.created_at).toLocaleDateString('vi-VN') : '—'}
+                        {u.created_at ? new Date(u.created_at).toLocaleDateString(isEn ? 'en-US' : 'vi-VN') : '—'}
                       </p>
                     </div>
                   </div>
@@ -1225,7 +1224,7 @@ export default function AdminDashboardPage() {
                     <p className="text-xs font-bold text-[#1f1b17] line-clamp-1">{n.title}</p>
                     <p className="text-[11px] text-[#73635c] mt-0.5 line-clamp-2">{n.message}</p>
                     <span className="text-[10px] text-[#8c7166] mt-1.5 block font-mono">
-                      {n.created_at ? new Date(n.created_at).toLocaleDateString('vi-VN') : ''}
+                      {n.created_at ? new Date(n.created_at).toLocaleDateString(isEn ? 'en-US' : 'vi-VN') : ''}
                     </span>
                   </div>
                 ))

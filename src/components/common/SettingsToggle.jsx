@@ -6,7 +6,7 @@ import { useLanguage } from '../../contexts/LanguageContext';
  * SettingsToggle — nút chuyển Theme (Light/Dark) và Ngôn ngữ (VI/EN)
  * Dùng chung cho Header và LoginPage
  */
-export default function SettingsToggle({ compact = false }) {
+export default function SettingsToggle({ compact = false, localized = false }) {
   const { isDark, toggleTheme } = useTheme();
   const { lang, toggleLang } = useLanguage();
 
@@ -36,8 +36,8 @@ export default function SettingsToggle({ compact = false }) {
         id="theme-toggle-btn"
         type="button"
         onClick={toggleTheme}
-        title={isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
-        aria-label="Toggle dark mode"
+        title={localized && lang === 'en' ? (isDark ? 'Switch to light mode' : 'Switch to dark mode') : (isDark ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối')}
+        aria-label={localized && lang === 'vi' ? 'Chuyển chế độ sáng tối' : 'Toggle dark mode'}
         style={{
           ...btnStyle,
           ...size,
@@ -58,7 +58,7 @@ export default function SettingsToggle({ compact = false }) {
           {isDark ? 'light_mode' : 'dark_mode'}
         </span>
         {!compact && (
-          <span>{isDark ? 'Sáng' : 'Tối'}</span>
+          <span>{localized && lang === 'en' ? (isDark ? 'Light' : 'Dark') : (isDark ? 'Sáng' : 'Tối')}</span>
         )}
       </button>
 
@@ -68,7 +68,7 @@ export default function SettingsToggle({ compact = false }) {
         type="button"
         onClick={toggleLang}
         title={lang === 'vi' ? 'Switch to English' : 'Chuyển sang Tiếng Việt'}
-        aria-label="Toggle language"
+        aria-label={localized && lang === 'vi' ? 'Chuyển ngôn ngữ' : 'Toggle language'}
         style={{
           ...btnStyle,
           ...size,

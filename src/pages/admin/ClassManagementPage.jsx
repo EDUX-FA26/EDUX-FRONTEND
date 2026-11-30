@@ -17,8 +17,11 @@ import {
 import { getSemesters } from '../../services/semester.service';
 import { getSubjects } from '../../services/subject.service';
 import EduxAlert from '../../components/common/EduxAlert';
+import { useLanguage } from '../../contexts/LanguageContext';
 
 export default function ClassManagementPage() {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.classesText[text] || text) : text;
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -100,14 +103,14 @@ export default function ClassManagementPage() {
       fetchCatalogData();
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: 'Import dữ liệu lớp học từ Excel thành công!',
+        title: tr("Thành công!"),
+        message: tr("Import dữ liệu lớp học từ Excel thành công!"),
       });
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || "Lỗi khi import file Excel!",
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Lỗi khi import file Excel!"),
       });
     } finally {
       setImporting(false);
@@ -122,11 +125,11 @@ export default function ClassManagementPage() {
       const res = await getAllClasses();
       setClasses(res.data || []);
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tải danh sách lớp học');
+      setError(err.response?.data?.message || tr("Không thể tải danh sách lớp học"));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [lang]);
 
   const openCreateClassModal = () => {
     const activeSemesters = semestersList.filter(s => s.is_active && !s.is_locked);
@@ -158,14 +161,14 @@ export default function ClassManagementPage() {
       await fetchClasses();
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: 'Tạo lớp học mới thành công!',
+        title: tr("Thành công!"),
+        message: tr("Tạo lớp học mới thành công!"),
       });
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || 'Không thể tạo lớp học',
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Không thể tạo lớp học"),
       });
     } finally {
       setSubmitting(false);
@@ -181,7 +184,7 @@ export default function ClassManagementPage() {
       const res = await getClassStudents(cls.id);
       setClassStudents(res.data || []);
     } catch {
-      alert("Không thể tải danh sách sinh viên.");
+      alert(tr("Không thể tải danh sách sinh viên."));
     } finally {
       setLoadingStudents(false);
     }
@@ -200,7 +203,7 @@ export default function ClassManagementPage() {
       setViewingClass(prev => prev ? { ...prev, enrolled_students: updatedStudents.length } : prev);
       fetchClasses();
     } catch (err) {
-      alert(err.response?.data?.message || 'Không thể thêm sinh viên vào lớp');
+      alert(err.response?.data?.message || tr("Không thể thêm sinh viên vào lớp"));
     } finally {
       setAddingStudent(false);
     }
@@ -208,7 +211,7 @@ export default function ClassManagementPage() {
 
   const handleRemoveStudentFromClass = async (student) => {
     if (!viewingClass) return;
-    if (!window.confirm(`Xóa sinh viên "${student.full_name || student.email}" khỏi lớp ${viewingClass.class_code}?`)) return;
+    if (!window.confirm((lang === 'en' ? `Remove student "${student.full_name || student.email}" from class ${viewingClass.class_code}?` : `Xóa sinh viên "${student.full_name || student.email}" khỏi lớp ${viewingClass.class_code}?`))) return;
     setRemovingStudentId(student.id);
     try {
       await removeClassStudent(viewingClass.id, student.id);
@@ -217,7 +220,7 @@ export default function ClassManagementPage() {
       setViewingClass(prev => prev ? { ...prev, enrolled_students: nextList.length } : prev);
       fetchClasses();
     } catch (err) {
-      alert(err.response?.data?.message || 'Không thể xóa sinh viên khỏi lớp');
+      alert(err.response?.data?.message || tr("Không thể xóa sinh viên khỏi lớp"));
     } finally {
       setRemovingStudentId(null);
     }
@@ -239,14 +242,14 @@ export default function ClassManagementPage() {
       fetchClasses();
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: 'Cập nhật lớp học thành công!',
+        title: tr("Thành công!"),
+        message: tr("Cập nhật lớp học thành công!"),
       });
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || 'Lỗi khi cập nhật',
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Lỗi khi cập nhật"),
       });
     } finally {
       setSubmitting(false);
@@ -254,21 +257,21 @@ export default function ClassManagementPage() {
   };
 
   const handleDeleteClass = async (id) => {
-    if (!window.confirm("Bạn có chắc muốn xóa lớp học này? Toàn bộ sinh viên trong lớp sẽ bị loại khỏi lớp.")) return;
-    
+    if (!window.confirm(tr("Bạn có chắc muốn xóa lớp học này? Toàn bộ sinh viên trong lớp sẽ bị loại khỏi lớp."))) return;
+
     try {
       await deleteClass(id);
       fetchClasses();
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: 'Đã xóa lớp học thành công!',
+        title: tr("Thành công!"),
+        message: tr("Đã xóa lớp học thành công!"),
       });
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || 'Lỗi khi xóa lớp',
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Lỗi khi xóa lớp"),
       });
     }
   };
@@ -302,12 +305,12 @@ export default function ClassManagementPage() {
     const matchSemester = semesterFilter === 'all' || c.semester_code === semesterFilter;
     const matchSubject = subjectFilter === 'all' || c.subject_code === subjectFilter;
     const matchDept = departmentFilter === 'all' || c.department_code === departmentFilter || c.department_id === departmentFilter;
-    const matchSearch = searchQuery === '' || 
-      c.class_code?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    const matchSearch = searchQuery === '' ||
+      c.class_code?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.subject_code?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.subject_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       c.lecturer_name?.toLowerCase().includes(searchQuery.toLowerCase());
-      
+
     return matchSemester && matchSubject && matchDept && matchSearch;
   });
 
@@ -350,67 +353,67 @@ export default function ClassManagementPage() {
       <div className="shrink-0 bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-5 py-4 shadow-xs mb-5 flex flex-col gap-3">
         <div>
           <h1 className="text-xl font-bold text-slate-900 m-0 tracking-tight">
-            Quản lý Lớp học & Phân công
+            {tr("Quản lý Lớp học & Phân công")}
           </h1>
           <p className="text-sm text-slate-700 font-medium mt-1 m-0">
-            Tạo lớp học, phân công giảng viên theo Khoa/Bộ môn, quản lý danh sách sinh viên và đồng bộ từ Excel
+            {tr("Tạo lớp học, phân công giảng viên theo Khoa/Bộ môn, quản lý danh sách sinh viên và đồng bộ từ Excel")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-0.5">
-          <button 
+          <button
             type="button"
-            onClick={() => setShowGuide(true)} 
+            onClick={() => setShowGuide(true)}
             className="h-9 px-3 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>info</span>
-            <span>Hướng dẫn Import</span>
+            <span>{tr("Hướng dẫn Import")}</span>
           </button>
-          <input 
-            type="file" 
-            accept=".xlsx, .xls" 
-            style={{ display: 'none' }} 
-            ref={fileInputRef} 
-            onChange={(e) => handleImportExcel(e, false)} 
+          <input
+            type="file"
+            accept=".xlsx, .xls"
+            style={{ display: 'none' }}
+            ref={fileInputRef}
+            onChange={(e) => handleImportExcel(e, false)}
           />
-          <input 
-            type="file" 
-            accept=".xlsx, .xls" 
-            style={{ display: 'none' }} 
-            ref={autoAssignInputRef} 
-            onChange={(e) => handleImportExcel(e, true)} 
+          <input
+            type="file"
+            accept=".xlsx, .xls"
+            style={{ display: 'none' }}
+            ref={autoAssignInputRef}
+            onChange={(e) => handleImportExcel(e, true)}
           />
-          <button 
+          <button
             type="button"
             onClick={() => autoAssignInputRef.current?.click()}
             disabled={importing}
             className="h-9 px-3 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            title="Tự động chia 30 SV/lớp và phân công giảng viên theo Khoa"
+            title={tr("Tự động chia 30 SV/lớp và phân công giảng viên theo Khoa")}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>auto_Fix_high</span>
-            <span>Tự Động Xếp Lớp</span>
+            <span>{tr("Tự Động Xếp Lớp")}</span>
           </button>
-          <button 
+          <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
             className="h-9 px-3 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>upload_file</span>
-            <span>{importing ? 'Đang xử lý...' : 'Import Khung Đào Tạo'}</span>
+            <span>{importing ? tr("Đang xử lý...") : tr("Import Khung Đào Tạo")}</span>
           </button>
-          <button 
+          <button
             type="button"
             onClick={openCreateClassModal}
             className="h-9 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs transition inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>add</span>
-            <span>Tạo Lớp Học</span>
+            <span>{tr("Tạo Lớp Học")}</span>
           </button>
-          <button 
+          <button
             type="button"
-            onClick={() => { fetchClasses(); fetchCatalogData(); }} 
-            className="h-9 px-3 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer" 
-            title="Làm mới"
+            onClick={() => { fetchClasses(); fetchCatalogData(); }}
+            className="h-9 px-3 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer"
+            title={tr("Làm mới")}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>refresh</span>
           </button>
@@ -433,7 +436,7 @@ export default function ClassManagementPage() {
         <div className="shrink-0 mb-3">
           <EduxAlert
             type="error"
-            title="Đã xảy ra lỗi"
+            title={tr("Đã xảy ra lỗi")}
             message={error}
             onClose={() => setError(null)}
           />
@@ -455,11 +458,11 @@ export default function ClassManagementPage() {
             {/* Header */}
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-center justify-between" style={{ padding: '18px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--color-primary)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="material-symbols-outlined">lightbulb</span> Hướng dẫn 2 chế độ Import Excel
+                <span className="material-symbols-outlined">lightbulb</span> {tr("Hướng dẫn 2 chế độ Import Excel")}
               </h3>
-              <button 
-                type="button" 
-                onClick={() => setShowGuide(false)} 
+              <button
+                type="button"
+                onClick={() => setShowGuide(false)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>close</span>
@@ -469,24 +472,24 @@ export default function ClassManagementPage() {
             {/* Body */}
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 24px' }}>
               <p style={{ color: 'var(--color-ink-muted)', marginBottom: '12px', fontSize: '0.9rem', lineHeight: '1.6' }}>
-                <strong>1. Import Khung Đào Tạo (Đã xếp lớp - 10 cột):</strong> Dành cho file đã có sẵn Mã Lớp và Giảng Viên. Hệ thống tự tạo tài khoản/khoa/môn/học kỳ nếu chưa tồn tại.
+                <strong>{tr("1. Import Khung Đào Tạo (Đã xếp lớp - 10 cột):")}</strong> {tr("Dành cho file đã có sẵn Mã Lớp và Giảng Viên. Hệ thống tự tạo tài khoản/khoa/môn/học kỳ nếu chưa tồn tại.")}
               </p>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
-                {['1. Mã SV', '2. Tên SV', '3. Email SV', '4. Mã Khoa', '5. Kỳ Học', '6. Mã Lớp', '7. Mã Môn', '8. Mã GV', '9. Tên GV', '10. Email GV'].map((col, idx) => (
+                {[tr("1. Mã SV"), tr("2. Tên SV"), '3. Email SV', tr("4. Mã Khoa"), tr("5. Kỳ Học"), tr("6. Mã Lớp"), tr("7. Mã Môn"), tr("8. Mã GV"), tr("9. Tên GV"), '10. Email GV'].map((col, idx) => (
                   <span key={idx} style={{ padding: '6px 12px', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink)' }}>
                     {col}
                   </span>
                 ))}
               </div>
               <p style={{ color: 'var(--color-ink-muted)', margin: 0, fontSize: '0.9rem', lineHeight: '1.6' }}>
-                <strong>2. Tự Động Xếp Lớp (5 cột hoặc 10 cột):</strong> Gom sinh viên theo Khoa + Học kỳ + Môn học (tối đa 30 SV/lớp) và tự động phân bổ giảng viên cùng Khoa theo thuật toán xoay vòng (Round-Robin).
+                <strong>{tr("2. Tự Động Xếp Lớp (5 cột hoặc 10 cột):")}</strong> {tr("Gom sinh viên theo Khoa + Học kỳ + Môn học (tối đa 30 SV/lớp) và tự động phân bổ giảng viên cùng Khoa theo thuật toán xoay vòng (Round-Robin).")}
               </p>
             </div>
 
             {/* Footer */}
             <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end bg-slate-50/50" style={{ padding: '14px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', background: 'var(--color-surface-hover)' }}>
               <button type="button" onClick={() => setShowGuide(false)} className="btn btn-primary" style={{ padding: '8px 20px', fontWeight: 600 }}>
-                Đã hiểu
+                {tr("Đã hiểu")}
               </button>
             </div>
           </div>
@@ -503,9 +506,9 @@ export default function ClassManagementPage() {
             <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" style={{ fontSize: '15px' }}>
               search
             </span>
-            <input 
-              type="text" 
-              placeholder="Tìm kiếm mã lớp, môn học, GV..." 
+            <input
+              type="text"
+              placeholder={tr("Tìm kiếm mã lớp, môn học, GV...")}
               value={searchQuery}
               onChange={e => { setSearchQuery(e.target.value); setCurrentPage(1); }}
               className="h-9 w-full bg-slate-50/70 focus:bg-white border border-slate-200 rounded-lg pl-8 pr-3 text-xs text-slate-700 placeholder:text-slate-400 focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 transition"
@@ -517,12 +520,12 @@ export default function ClassManagementPage() {
             <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" style={{ fontSize: '15px' }}>
               calendar_month
             </span>
-            <select 
-              value={semesterFilter} 
+            <select
+              value={semesterFilter}
               onChange={e => { setSemesterFilter(e.target.value); setCurrentPage(1); }}
               className="h-9 w-full pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 truncate cursor-pointer focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 transition"
             >
-              <option value="all">Tất cả Kỳ học</option>
+              <option value="all">{tr("Tất cả Kỳ học")}</option>
               {uniqueSemesters.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
@@ -532,12 +535,12 @@ export default function ClassManagementPage() {
             <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" style={{ fontSize: '15px' }}>
               apartment
             </span>
-            <select 
-              value={departmentFilter} 
+            <select
+              value={departmentFilter}
               onChange={e => { setDepartmentFilter(e.target.value); setCurrentPage(1); }}
               className="h-9 w-full pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 truncate cursor-pointer focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 transition"
             >
-              <option value="all">Tất cả Khoa / Bộ môn</option>
+              <option value="all">{tr("Tất cả Khoa / Bộ môn")}</option>
               {uniqueDepartments.map(d => (
                 <option key={d.id || d.code} value={d.code}>
                   {d.code} — {d.name}
@@ -551,12 +554,12 @@ export default function ClassManagementPage() {
             <span className="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" style={{ fontSize: '15px' }}>
               book
             </span>
-            <select 
-              value={subjectFilter} 
+            <select
+              value={subjectFilter}
               onChange={e => { setSubjectFilter(e.target.value); setCurrentPage(1); }}
               className="h-9 w-full pl-8 pr-2.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 truncate cursor-pointer focus:outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100 transition"
             >
-              <option value="all">Tất cả Môn học</option>
+              <option value="all">{tr("Tất cả Môn học")}</option>
               {uniqueSubjects.map(s => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
@@ -566,10 +569,10 @@ export default function ClassManagementPage() {
             type="button"
             onClick={handleClearFilters}
             className="h-9 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-medium text-slate-600 flex items-center gap-1.5 shrink-0 transition cursor-pointer"
-            title="Xóa bộ lọc"
+            title={tr("Xóa bộ lọc")}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '15px' }}>filter_alt_off</span>
-            <span>Xóa lọc</span>
+            <span>{tr("Xóa lọc")}</span>
           </button>
         </div>
 
@@ -578,7 +581,7 @@ export default function ClassManagementPage() {
           {loading ? (
             <div style={{ padding: '60px', textAlign: 'center', color: 'var(--color-ink-muted)', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
               <span className="material-symbols-outlined" style={{ fontSize: '32px', animation: 'spin 1s linear infinite' }}>sync</span>
-              Đang tải dữ liệu lớp học...
+              {tr("Đang tải dữ liệu lớp học...")}
             </div>
           ) : error ? (
             <div style={{ padding: '24px', margin: '20px', borderRadius: '14px', background: 'rgba(220,38,38,0.08)', color: '#ef4444', textAlign: 'center', fontWeight: 500 }}>
@@ -589,19 +592,19 @@ export default function ClassManagementPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
               <thead style={{ position: 'sticky', top: 0, zIndex: 10, background: 'var(--color-surface-hover, #f8fafc)' }}>
                 <tr style={{ borderBottom: '2px solid var(--color-border)' }}>
-                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }} className="whitespace-nowrap">Mã Lớp</th>
-                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Môn học & Khoa</th>
-                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }} className="whitespace-nowrap">Kỳ học</th>
-                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Giảng viên</th>
-                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }} className="whitespace-nowrap">Sĩ số</th>
-                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px', textAlign: 'right' }} className="whitespace-nowrap">Hành động</th>
+                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }} className="whitespace-nowrap">{tr("Mã Lớp")}</th>
+                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{tr("Môn học & Khoa")}</th>
+                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }} className="whitespace-nowrap">{tr("Kỳ học")}</th>
+                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{tr("Giảng viên")}</th>
+                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px' }} className="whitespace-nowrap">{tr("Sĩ số")}</th>
+                  <th style={{ padding: '14px 16px', color: 'var(--color-ink-muted)', fontWeight: 700, fontSize: '0.85rem', textTransform: 'uppercase', letterSpacing: '0.5px', textAlign: 'right' }} className="whitespace-nowrap">{tr("Hành động")}</th>
                 </tr>
               </thead>
               <tbody>
                 {currentClasses.length === 0 ? (
                   <tr>
                     <td colSpan="6" style={{ textAlign: 'center', padding: '40px', color: 'var(--color-ink-muted)' }}>
-                      Không có lớp học nào khớp với tìm kiếm.
+                      {tr("Không có lớp học nào khớp với tìm kiếm.")}
                     </td>
                   </tr>
                 ) : (
@@ -621,32 +624,32 @@ export default function ClassManagementPage() {
                         {c.semester_name && <div style={{ fontSize: '0.75rem', color: 'var(--color-ink-muted)' }}>{c.semester_name}</div>}
                       </td>
                       <td style={{ padding: '12px 16px', color: 'var(--color-ink)' }}>
-                        <div className="font-semibold">{c.lecturer_name || <span style={{color:'var(--color-ink-muted)'}}>Chưa phân công</span>}</div>
+                        <div className="font-semibold">{c.lecturer_name || <span style={{color:'var(--color-ink-muted)'}}>{tr("Chưa phân công")}</span>}</div>
                         <div style={{fontSize:'0.75rem', color:'var(--color-ink-muted)'}} className="truncate max-w-[200px]">{c.lecturer_email}</div>
                       </td>
                       <td style={{ padding: '12px 16px' }} className="whitespace-nowrap">
-                        <span style={{ 
-                          padding: '4px 8px', 
-                          borderRadius: '12px', 
-                          background: 'rgba(99, 102, 241, 0.1)', 
-                          color: 'var(--color-primary)', 
-                          fontWeight: 600, 
-                          fontSize: '0.875rem' 
+                        <span style={{
+                          padding: '4px 8px',
+                          borderRadius: '12px',
+                          background: 'rgba(99, 102, 241, 0.1)',
+                          color: 'var(--color-primary)',
+                          fontWeight: 600,
+                          fontSize: '0.875rem'
                         }}>
                           {c.enrolled_students} / {c.max_students}
                         </span>
                       </td>
                       <td style={{ padding: '12px 16px', textAlign: 'right' }} className="whitespace-nowrap">
                         <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                          <button 
+                          <button
                             onClick={() => handleViewClass(c)}
-                            className="btn btn-outline" 
+                            className="btn btn-outline"
                             style={{ padding: '6px', minWidth: 'unset', border: 'none', color: '#10b981' }}
-                            title="Quản lý danh sách sinh viên"
+                            title={tr("Quản lý danh sách sinh viên")}
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>groups</span>
                           </button>
-                          <button 
+                          <button
                             onClick={() => setEditingClass({
                               ...c,
                               semester_id: c.semester_id || semestersList.find(s => s.code === c.semester_code)?.id || '',
@@ -654,17 +657,17 @@ export default function ClassManagementPage() {
                               lecturer_id: c.lecturer_id || lecturersList.find(l => l.email === c.lecturer_email)?.id || '',
                               max_students: c.max_students || 30,
                             })}
-                            className="btn btn-outline" 
+                            className="btn btn-outline"
                             style={{ padding: '6px', minWidth: 'unset', border: 'none', color: 'var(--color-primary)' }}
-                            title="Chỉnh sửa lớp & Phân công giảng viên"
+                            title={tr("Chỉnh sửa lớp & Phân công giảng viên")}
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>edit</span>
                           </button>
-                          <button 
+                          <button
                             onClick={() => handleDeleteClass(c.id)}
-                            className="btn btn-outline" 
+                            className="btn btn-outline"
                             style={{ padding: '6px', minWidth: 'unset', border: 'none', color: '#ef4444' }}
-                            title="Xóa Lớp"
+                            title={tr("Xóa Lớp")}
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>delete</span>
                           </button>
@@ -682,16 +685,16 @@ export default function ClassManagementPage() {
         {totalPages > 1 && (
           <div className="shrink-0" style={{ padding: '12px 20px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--color-surface-hover)', flexWrap: 'wrap', gap: '8px' }}>
             <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)', fontWeight: 600 }}>
-              Hiển thị {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, filteredClasses.length)} trong {filteredClasses.length} lớp học
+              {tr("Hiển thị")} {(currentPage - 1) * itemsPerPage + 1} - {Math.min(currentPage * itemsPerPage, filteredClasses.length)} {tr("trong")} {filteredClasses.length} {tr("lớp học")}
             </div>
             <div style={{ display: 'flex', gap: '4px' }}>
-              <button 
+              <button
                 onClick={() => handlePageChange(currentPage - 1)}
                 disabled={currentPage === 1}
-                className="btn btn-outline" 
+                className="btn btn-outline"
                 style={{ padding: '6px 12px' }}
               >
-                Trước
+                {tr("Trước")}
               </button>
               {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
                 <button
@@ -703,13 +706,13 @@ export default function ClassManagementPage() {
                   {page}
                 </button>
               ))}
-              <button 
+              <button
                 onClick={() => handlePageChange(currentPage + 1)}
                 disabled={currentPage === totalPages}
-                className="btn btn-outline" 
+                className="btn btn-outline"
                 style={{ padding: '6px 12px' }}
               >
-                Sau
+                {tr("Sau")}
               </button>
             </div>
           </div>
@@ -730,10 +733,10 @@ export default function ClassManagementPage() {
           >
             {/* Header cố định */}
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-center justify-between" style={{ padding: '18px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>Tạo Lớp Học Mới</h2>
-              <button 
-                type="button" 
-                onClick={() => setShowCreateModal(false)} 
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>{tr("Tạo Lớp Học Mới")}</h2>
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>close</span>
@@ -746,7 +749,7 @@ export default function ClassManagementPage() {
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Mã Lớp *</label>
+                    <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Mã Lớp *")}</label>
                     <input
                       type="text"
                       placeholder="VD: SE1801"
@@ -757,7 +760,7 @@ export default function ClassManagementPage() {
                     />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Sĩ số tối đa *</label>
+                    <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Sĩ số tối đa *")}</label>
                     <input
                       type="number"
                       min="1"
@@ -771,31 +774,31 @@ export default function ClassManagementPage() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Học kỳ *</label>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Học kỳ *")}</label>
                   <select
                     value={createForm.semester_id}
                     onChange={e => setCreateForm({ ...createForm, semester_id: e.target.value })}
                     required
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }}
                   >
-                    <option value="">-- Chọn học kỳ --</option>
+                    <option value="">{tr("-- Chọn học kỳ --")}</option>
                     {semestersList.map(sem => (
                       <option key={sem.id} value={sem.id} disabled={sem.is_locked}>
-                        {sem.code} — {sem.name} ({sem.academic_year}){sem.is_current ? ' [Hiện tại]' : ''}{sem.is_locked ? ' [Đã khóa]' : ''}
+                        {sem.code} — {sem.name} ({sem.academic_year}){sem.is_current ? (lang === 'en' ? ' [Current]' : ' [Hiện tại]') : ''}{sem.is_locked ? (lang === 'en' ? ' [Locked]' : ' [Đã khóa]') : ''}
                       </option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Môn học *</label>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Môn học *")}</label>
                   <select
                     value={createForm.subject_id}
                     onChange={e => setCreateForm({ ...createForm, subject_id: e.target.value })}
                     required
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }}
                   >
-                    <option value="">-- Chọn môn học --</option>
+                    <option value="">{tr("-- Chọn môn học --")}</option>
                     {subjectsList.map(sub => (
                       <option key={sub.id} value={sub.id}>
                         {sub.code} — {sub.name}{sub.department_name ? ` (${sub.department_name})` : ''}
@@ -805,17 +808,17 @@ export default function ClassManagementPage() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Giảng viên phụ trách *</label>
+                  <label style={{ display: 'block', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Giảng viên phụ trách *")}</label>
                   <select
                     value={createForm.lecturer_id}
                     onChange={e => setCreateForm({ ...createForm, lecturer_id: e.target.value })}
                     required
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }}
                   >
-                    <option value="">-- Chọn giảng viên --</option>
+                    <option value="">{tr("-- Chọn giảng viên --")}</option>
                     {lecturersList.map(lec => (
                       <option key={lec.id} value={lec.id}>
-                        {lec.full_name || lec.email} ({lec.email}){lec.department_code ? ` — Khoa ${lec.department_code}` : ''}
+                        {lec.full_name || lec.email} ({lec.email}){lec.department_code ? (lang === 'en' ? ` — Department ${lec.department_code}` : ` — Khoa ${lec.department_code}`) : ''}
                       </option>
                     ))}
                   </select>
@@ -824,9 +827,9 @@ export default function ClassManagementPage() {
 
               {/* Hàng nút cố định ở đáy */}
               <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-slate-50/50" style={{ padding: '16px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', gap: '12px', background: 'var(--color-surface-hover)' }}>
-                <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-outline" disabled={submitting}>Hủy</button>
+                <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-outline" disabled={submitting}>{tr("Hủy")}</button>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? 'Đang tạo...' : 'Tạo Lớp Học'}
+                  {submitting ? tr("Đang tạo...") : tr("Tạo Lớp Học")}
                 </button>
               </div>
             </form>
@@ -841,32 +844,32 @@ export default function ClassManagementPage() {
           <div className="w-full max-w-lg max-h-[88vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-fade-in border border-slate-200">
             {/* Header cố định */}
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-center justify-between" style={{ padding: '20px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>Chỉnh Sửa Lớp Học & Phân Công</h2>
+              <h2 style={{ fontSize: '1.35rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>{tr("Chỉnh Sửa Lớp Học & Phân Công")}</h2>
               <button type="button" onClick={() => setEditingClass(null)} style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>close</span>
               </button>
             </div>
-            
+
             <form onSubmit={handleUpdateClass} className="flex-1 min-h-0 flex flex-col overflow-hidden" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4" style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px', overflowY: 'auto' }}>
                 <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px' }}>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Mã Lớp *</label>
-                    <input 
-                      type="text" 
-                      value={editingClass.class_code} 
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Mã Lớp *")}</label>
+                    <input
+                      type="text"
+                      value={editingClass.class_code}
                       onChange={e => setEditingClass({...editingClass, class_code: e.target.value})}
                       required
                       style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--color-primary)', outline: 'none', background: 'var(--color-surface)', color: 'var(--color-ink)' }}
                     />
                   </div>
                   <div>
-                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Sĩ số tối đa *</label>
-                    <input 
-                      type="number" 
+                    <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Sĩ số tối đa *")}</label>
+                    <input
+                      type="number"
                       min="1"
                       max="500"
-                      value={editingClass.max_students ?? 30} 
+                      value={editingClass.max_students ?? 30}
                       onChange={e => setEditingClass({...editingClass, max_students: e.target.value})}
                       required
                       style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)' }}
@@ -875,13 +878,13 @@ export default function ClassManagementPage() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Học kỳ</label>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Học kỳ")}</label>
                   <select
                     value={editingClass.semester_id || ''}
                     onChange={e => setEditingClass({ ...editingClass, semester_id: e.target.value })}
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)' }}
                   >
-                    <option value="">-- Giữ nguyên ({editingClass.semester_code}) --</option>
+                    <option value="">{tr("-- Giữ nguyên (")}{editingClass.semester_code}) --</option>
                     {semestersList.map(sem => (
                       <option key={sem.id} value={sem.id}>
                         {sem.code} — {sem.name} ({sem.academic_year})
@@ -891,13 +894,13 @@ export default function ClassManagementPage() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Môn học</label>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Môn học")}</label>
                   <select
                     value={editingClass.subject_id || ''}
                     onChange={e => setEditingClass({ ...editingClass, subject_id: e.target.value })}
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)' }}
                   >
-                    <option value="">-- Giữ nguyên ({editingClass.subject_code} - {editingClass.subject_name}) --</option>
+                    <option value="">{tr("-- Giữ nguyên (")}{editingClass.subject_code} - {editingClass.subject_name}) --</option>
                     {subjectsList.map(sub => (
                       <option key={sub.id} value={sub.id}>
                         {sub.code} — {sub.name}{sub.department_name ? ` (${sub.department_name})` : ''}
@@ -907,16 +910,16 @@ export default function ClassManagementPage() {
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>Giảng viên phụ trách</label>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px' }}>{tr("Giảng viên phụ trách")}</label>
                   <select
                     value={editingClass.lecturer_id || ''}
                     onChange={e => setEditingClass({ ...editingClass, lecturer_id: e.target.value })}
                     style={{ width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)' }}
                   >
-                    <option value="">-- Giữ nguyên ({editingClass.lecturer_name || 'Chưa phân công'}) --</option>
+                    <option value="">{tr("-- Giữ nguyên (")}{editingClass.lecturer_name || tr("Chưa phân công")}) --</option>
                     {lecturersList.map(lec => (
                       <option key={lec.id} value={lec.id}>
-                        {lec.full_name || lec.email} ({lec.email}){lec.department_code ? ` — Khoa ${lec.department_code}` : ''}
+                        {lec.full_name || lec.email} ({lec.email}){lec.department_code ? (lang === 'en' ? ` — Department ${lec.department_code}` : ` — Khoa ${lec.department_code}`) : ''}
                       </option>
                     ))}
                   </select>
@@ -925,9 +928,9 @@ export default function ClassManagementPage() {
 
               {/* Hàng nút cố định ở đáy */}
               <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-slate-50/50" style={{ padding: '16px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', gap: '12px', background: 'var(--color-surface-hover)' }}>
-                <button type="button" onClick={() => setEditingClass(null)} className="btn btn-outline" disabled={submitting}>Hủy</button>
+                <button type="button" onClick={() => setEditingClass(null)} className="btn btn-outline" disabled={submitting}>{tr("Hủy")}</button>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  {submitting ? 'Đang lưu...' : 'Lưu Thay Đổi'}
+                  {submitting ? tr("Đang lưu...") : tr("Lưu Thay Đổi")}
                 </button>
               </div>
             </form>
@@ -944,38 +947,38 @@ export default function ClassManagementPage() {
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-center justify-between" style={{ padding: '20px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <span className="material-symbols-outlined" style={{ fontSize: '28px' }}>check_circle</span>
-                Nhập Dữ Liệu Thành Công
+                {tr("Nhập Dữ Liệu Thành Công")}
               </h2>
-              <button 
+              <button
                 onClick={() => setImportedResult(null)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>close</span>
               </button>
             </div>
-            
+
             {/* Thân cuộn nội dung */}
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5" style={{ padding: '24px', overflowY: 'auto' }}>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
                 <div style={{ background: 'linear-gradient(135deg, rgba(234, 88, 12, 0.1) 0%, rgba(234, 88, 12, 0.05) 100%)', padding: '16px', borderRadius: '14px', textAlign: 'center', border: '1px solid rgba(234, 88, 12, 0.2)' }}>
                   <div style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--color-primary)', lineHeight: 1 }}>{importedResult.importedUsers || 0}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>User Mới Tạo</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>{tr("User Mới Tạo")}</div>
                 </div>
                 <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0.05) 100%)', padding: '16px', borderRadius: '14px', textAlign: 'center', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
                   <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#10b981', lineHeight: 1 }}>{importedResult.importedClasses}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>Lớp Học Tạo Mới</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>{tr("Lớp Học Tạo Mới")}</div>
                 </div>
                 <div style={{ background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.1) 0%, rgba(99, 102, 241, 0.05) 100%)', padding: '16px', borderRadius: '14px', textAlign: 'center', border: '1px solid rgba(99, 102, 241, 0.2)' }}>
                   <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#6366f1', lineHeight: 1 }}>{importedResult.importedMembers}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>Lượt Xếp Lớp</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>{tr("Lượt Xếp Lớp")}</div>
                 </div>
               </div>
 
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '14px', color: 'var(--color-ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="material-symbols-outlined" style={{ color: 'var(--color-ink-muted)' }}>list_alt</span>
-                Chi Tiết Các Lớp Học:
+                {tr("Chi Tiết Các Lớp Học:")}
               </h3>
-              
+
               {importedResult.createdClassesInfo?.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                   {importedResult.createdClassesInfo.map((cls, idx) => (
@@ -983,27 +986,27 @@ export default function ClassManagementPage() {
                       <div>
                         <div style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--color-ink)' }}>{cls.classCode}</div>
                         <div style={{ fontSize: '0.85rem', color: 'var(--color-ink-muted)', marginTop: '4px', display: 'flex', gap: '16px' }}>
-                          <span><strong style={{color: 'var(--color-ink)'}}>Môn:</strong> {cls.subjectCode}</span>
+                          <span><strong style={{color: 'var(--color-ink)'}}>{tr("Môn:")}</strong> {cls.subjectCode}</span>
                           <span><strong style={{color: 'var(--color-ink)'}}>GV:</strong> {cls.lecturerName}</span>
                         </div>
                       </div>
                       <div style={{ padding: '4px 14px', background: 'rgba(99, 102, 241, 0.1)', color: '#6366f1', borderRadius: '20px', fontSize: '0.85rem', fontWeight: 700 }}>
-                        {cls.studentsCount} Sinh viên
+                        {cls.studentsCount} {tr("Sinh viên")}
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
                 <div style={{ padding: '28px', textAlign: 'center', background: 'var(--color-surface-hover)', borderRadius: '12px' }}>
-                  <p style={{ color: 'var(--color-ink-muted)', margin: 0, fontWeight: 500 }}>Không có lớp học nào được tạo thêm. (Có thể các lớp đã tồn tại)</p>
+                  <p style={{ color: 'var(--color-ink-muted)', margin: 0, fontWeight: 500 }}>{tr("Không có lớp học nào được tạo thêm. (Có thể các lớp đã tồn tại)")}</p>
                 </div>
               )}
             </div>
-            
+
             {/* Hàng nút cố định ở đáy */}
             <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end bg-slate-50/50" style={{ padding: '16px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', background: 'var(--color-surface-hover)' }}>
               <button onClick={() => setImportedResult(null)} className="btn btn-primary" style={{ padding: '10px 28px', fontWeight: 700 }}>
-                Hoàn tất
+                {tr("Hoàn tất")}
               </button>
             </div>
           </div>
@@ -1019,16 +1022,16 @@ export default function ClassManagementPage() {
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-start justify-between" style={{ padding: '20px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
               <div>
                 <h2 style={{ fontSize: '1.4rem', fontWeight: 800, margin: '0 0 6px 0', color: 'var(--color-primary)' }}>
-                  Lớp: {viewingClass.class_code}
+                  {tr("Lớp:")} {viewingClass.class_code}
                 </h2>
                 <div style={{ fontSize: '0.9rem', color: 'var(--color-ink-muted)', display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-                  <span><strong style={{color: 'var(--color-ink)'}}>Môn học:</strong> {viewingClass.subject_code} - {viewingClass.subject_name}</span>
+                  <span><strong style={{color: 'var(--color-ink)'}}>{tr("Môn học:")}</strong> {viewingClass.subject_code} - {viewingClass.subject_name}</span>
                   {viewingClass.department_name && <span><strong style={{color: 'var(--color-ink)'}}>Khoa:</strong> {viewingClass.department_name}</span>}
-                  <span><strong style={{color: 'var(--color-ink)'}}>Kỳ học:</strong> {viewingClass.semester_code}</span>
-                  <span><strong style={{color: 'var(--color-ink)'}}>Sĩ số:</strong> {classStudents.length} / {viewingClass.max_students}</span>
+                  <span><strong style={{color: 'var(--color-ink)'}}>{tr("Kỳ học:")}</strong> {viewingClass.semester_code}</span>
+                  <span><strong style={{color: 'var(--color-ink)'}}>{tr("Sĩ số:")}</strong> {classStudents.length} / {viewingClass.max_students}</span>
                 </div>
               </div>
-              <button 
+              <button
                 onClick={() => setViewingClass(null)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -1041,7 +1044,7 @@ export default function ClassManagementPage() {
               <div style={{ padding: '14px 16px', background: 'var(--color-surface-hover)', borderRadius: '12px', border: '1px solid var(--color-border)', marginBottom: '16px' }}>
                 <h3 style={{ fontSize: '0.95rem', fontWeight: 700, margin: '0 0 10px 0', color: 'var(--color-ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span className="material-symbols-outlined" style={{ color: 'var(--color-primary)', fontSize: '20px' }}>person</span>
-                  Giảng viên phụ trách
+                  {tr("Giảng viên phụ trách")}
                 </h3>
                 {viewingClass.lecturer_name ? (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -1054,7 +1057,7 @@ export default function ClassManagementPage() {
                     </div>
                   </div>
                 ) : (
-                  <div style={{ color: 'var(--color-ink-muted)', fontSize: '0.9rem' }}>Chưa có giảng viên phân công.</div>
+                  <div style={{ color: 'var(--color-ink-muted)', fontSize: '0.9rem' }}>{tr("Chưa có giảng viên phân công.")}</div>
                 )}
               </div>
 
@@ -1062,30 +1065,30 @@ export default function ClassManagementPage() {
               <form onSubmit={handleAddStudentToClass} style={{ display: 'flex', gap: '10px', marginBottom: '16px', alignItems: 'center' }}>
                 <input
                   type="text"
-                  placeholder="Nhập Mã số sinh viên (VD: SE170001) hoặc Email sinh viên để thêm vào lớp..."
+                  placeholder={tr("Nhập Mã số sinh viên (VD: SE170001) hoặc Email sinh viên để thêm vào lớp...")}
                   value={studentIdentifier}
                   onChange={(e) => setStudentIdentifier(e.target.value)}
                   style={{ flex: 1, padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', fontSize: '0.9rem' }}
                 />
                 <button type="submit" className="btn btn-primary" disabled={addingStudent || !studentIdentifier.trim()} style={{ whiteSpace: 'nowrap' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>person_add</span>
-                  {addingStudent ? 'Đang thêm...' : 'Thêm Sinh Viên'}
+                  {addingStudent ? tr("Đang thêm...") : tr("Thêm Sinh Viên")}
                 </button>
               </form>
 
               <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '12px', color: 'var(--color-ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="material-symbols-outlined" style={{ color: 'var(--color-primary)', fontSize: '20px' }}>groups</span>
-                Danh sách Sinh viên ({classStudents.length})
+                {tr("Danh sách Sinh viên (")}{classStudents.length})
               </h3>
 
               {loadingStudents ? (
                 <div style={{ padding: '40px', textAlign: 'center', color: 'var(--color-ink-muted)' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '24px', animation: 'spin 1s linear infinite' }}>sync</span>
-                  <div style={{ marginTop: '8px' }}>Đang tải danh sách...</div>
+                  <div style={{ marginTop: '8px' }}>{tr("Đang tải danh sách...")}</div>
                 </div>
               ) : classStudents.length === 0 ? (
                 <div style={{ padding: '32px', textAlign: 'center', background: 'var(--color-surface-hover)', borderRadius: '12px' }}>
-                  <p style={{ color: 'var(--color-ink-muted)', margin: 0 }}>Lớp học này chưa có sinh viên nào.</p>
+                  <p style={{ color: 'var(--color-ink-muted)', margin: 0 }}>{tr("Lớp học này chưa có sinh viên nào.")}</p>
                 </div>
               ) : (
                 <div style={{ maxHeight: '360px', overflowY: 'auto', border: '1px solid var(--color-border)', borderRadius: '12px' }}>
@@ -1094,9 +1097,9 @@ export default function ClassManagementPage() {
                       <tr style={{ background: 'var(--color-surface-hover)', borderBottom: '1px solid var(--color-border)' }}>
                         <th style={{ padding: '12px 16px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-ink-muted)' }}>STT</th>
                         <th style={{ padding: '12px 16px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-ink-muted)' }}>MSSV</th>
-                        <th style={{ padding: '12px 16px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-ink-muted)' }}>Họ và Tên</th>
+                        <th style={{ padding: '12px 16px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-ink-muted)' }}>{tr("Họ và Tên")}</th>
                         <th style={{ padding: '12px 16px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-ink-muted)' }}>Email</th>
-                        <th style={{ padding: '12px 16px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-ink-muted)', textAlign: 'right' }}>Xóa</th>
+                        <th style={{ padding: '12px 16px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--color-ink-muted)', textAlign: 'right' }}>{tr("Xóa")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1113,7 +1116,7 @@ export default function ClassManagementPage() {
                               disabled={removingStudentId === s.id}
                               className="btn btn-outline"
                               style={{ padding: '4px 8px', minWidth: 'unset', border: 'none', color: '#ef4444' }}
-                              title="Xóa sinh viên khỏi lớp"
+                              title={tr("Xóa sinh viên khỏi lớp")}
                             >
                               <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>person_remove</span>
                             </button>
@@ -1125,11 +1128,11 @@ export default function ClassManagementPage() {
                 </div>
               )}
             </div>
-            
+
             {/* Hàng nút cố định ở đáy */}
             <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end bg-slate-50/50" style={{ padding: '16px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', background: 'var(--color-surface-hover)' }}>
               <button onClick={() => setViewingClass(null)} className="btn btn-outline">
-                Đóng
+                {tr("Đóng")}
               </button>
             </div>
           </div>

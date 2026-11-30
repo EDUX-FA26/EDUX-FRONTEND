@@ -16,6 +16,7 @@ import {
 } from '../../services/admin.service';
 import TopicRepositoryModal from '../../components/admin/TopicRepositoryModal';
 import EduxAlert from '../../components/common/EduxAlert';
+import { useLanguage } from '../../contexts/LanguageContext';
 import '../module-pages.css';
 
 const EMPTY_FORM = {
@@ -35,6 +36,8 @@ const EMPTY_DEPT_FORM = {
 const errorMessage = (error, fallback) => error.response?.data?.message || fallback;
 
 function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, onQuickCreateDepartment }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.subjectsText[text] || text) : text;
   const [form, setForm] = useState(() => subject ? {
     code: subject.code,
     name: subject.name,
@@ -54,7 +57,7 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
 
   const handleQuickDeptCreate = async () => {
     if (!newDeptCode.trim() || !newDeptName.trim()) {
-      setDeptError('Vui lòng nhập cả mã khoa và tên khoa.');
+      setDeptError(tr("Vui lòng nhập cả mã khoa và tên khoa."));
       return;
     }
     setCreatingDept(true);
@@ -71,7 +74,7 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
       setNewDeptName('');
       setShowQuickDept(false);
     } catch (requestError) {
-      setDeptError(errorMessage(requestError, 'Không thể tạo khoa mới.'));
+      setDeptError(errorMessage(requestError, tr("Không thể tạo khoa mới.")));
     } finally {
       setCreatingDept(false);
     }
@@ -100,10 +103,10 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
       <section className="module-modal__panel card" role="dialog" aria-modal="true" aria-labelledby="subject-modal-title">
         <div className="module-modal__header">
           <div>
-            <p className="module-page__eyebrow">Danh mục Môn học</p>
-            <h2 id="subject-modal-title">{subject ? 'Cập nhật môn học' : 'Tạo môn học mới'}</h2>
+            <p className="module-page__eyebrow">{tr("Danh mục Môn học")}</p>
+            <h2 id="subject-modal-title">{subject ? tr("Cập nhật môn học") : tr("Tạo môn học mới")}</h2>
           </div>
-          <button className="module-icon-button" type="button" onClick={onClose} aria-label="Đóng biểu mẫu">
+          <button className="module-icon-button" type="button" onClick={onClose} aria-label={tr("Đóng biểu mẫu")}>
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
@@ -111,26 +114,26 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
         <form onSubmit={submit}>
           <div className="module-form-grid">
             <div className="module-field">
-              <label htmlFor="subject-code">Mã môn học *</label>
+              <label htmlFor="subject-code">{tr("Mã môn học *")}</label>
               <input id="subject-code" className="module-input" name="code" value={form.code} onChange={change} placeholder="VD: SWP391" maxLength={100} required autoFocus />
             </div>
             <div className="module-field">
-              <label htmlFor="subject-credits">Số tín chỉ *</label>
+              <label htmlFor="subject-credits">{tr("Số tín chỉ *")}</label>
               <input id="subject-credits" className="module-input" type="number" name="credits" value={form.credits} onChange={change} min="0" step="1" required />
             </div>
             <div className="module-field module-field--full">
-              <label htmlFor="subject-name">Tên môn học *</label>
+              <label htmlFor="subject-name">{tr("Tên môn học *")}</label>
               <input id="subject-name" className="module-input" name="name" value={form.name} onChange={change} placeholder="VD: Software Development Project" maxLength={255} required />
             </div>
             <div className="module-field module-field--full">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <label htmlFor="subject-department">Khoa / Bộ môn phụ trách</label>
+                <label htmlFor="subject-department">{tr("Khoa / Bộ môn phụ trách")}</label>
                 <button
                   type="button"
                   onClick={() => { setShowQuickDept((val) => !val); setDeptError(''); }}
                   style={{ background: 'none', border: 'none', color: 'var(--color-primary)', fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer' }}
                 >
-                  {showQuickDept ? 'Đóng tạo nhanh' : '+ Tạo khoa mới'}
+                  {showQuickDept ? tr("Đóng tạo nhanh") : tr("+ Tạo khoa mới")}
                 </button>
               </div>
               <select
@@ -141,10 +144,10 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
                 onChange={change}
                 style={{ width: '100%' }}
               >
-                <option value="">-- Chưa phân khoa / Môn đại cương --</option>
+                <option value="">{tr("-- Chưa phân khoa / Môn đại cương --")}</option>
                 {departments.map((dept) => (
                   <option key={dept.id} value={dept.id}>
-                    {dept.code} — {dept.name}{dept.is_active === false ? ' (Ngừng HĐ)' : ''}
+                    {dept.code} — {dept.name}{dept.is_active === false ? (lang === 'en' ? ' (Inactive)' : ' (Ngừng HĐ)') : ''}
                   </option>
                 ))}
               </select>
@@ -154,14 +157,14 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr auto', gap: 8, alignItems: 'center' }}>
                     <input
                       className="module-input"
-                      placeholder="Mã khoa (VD: SE)"
+                      placeholder={tr("Mã khoa (VD: SE)")}
                       value={newDeptCode}
                       onChange={(e) => setNewDeptCode(e.target.value)}
                       maxLength={50}
                     />
                     <input
                       className="module-input"
-                      placeholder="Tên khoa (VD: Kỹ thuật Phần mềm)"
+                      placeholder={tr("Tên khoa (VD: Kỹ thuật Phần mềm)")}
                       value={newDeptName}
                       onChange={(e) => setNewDeptName(e.target.value)}
                       maxLength={255}
@@ -172,7 +175,7 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
                       disabled={creatingDept}
                       onClick={handleQuickDeptCreate}
                     >
-                      {creatingDept ? 'Đang tạo...' : 'Lưu khoa'}
+                      {creatingDept ? tr("Đang tạo...") : tr("Lưu khoa")}
                     </button>
                   </div>
                   {deptError && <p className="module-field__hint" style={{ color: 'var(--color-danger)', marginTop: 6 }}>{deptError}</p>}
@@ -180,17 +183,17 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
               )}
             </div>
             <div className="module-field module-field--full">
-              <label htmlFor="subject-description">Mô tả học phần</label>
-              <textarea id="subject-description" className="module-textarea" name="description" value={form.description} onChange={change} maxLength={10000} placeholder="Mô tả ngắn về mục tiêu, nội dung hoặc điều kiện tiên quyết của môn học" />
+              <label htmlFor="subject-description">{tr("Mô tả học phần")}</label>
+              <textarea id="subject-description" className="module-textarea" name="description" value={form.description} onChange={change} maxLength={10000} placeholder={tr("Mô tả ngắn về mục tiêu, nội dung hoặc điều kiện tiên quyết của môn học")} />
             </div>
           </div>
 
           {error && <div className="mt-4"><EduxAlert type="error" message={error} /></div>}
 
           <div className="module-modal__actions">
-            <button className="btn btn-secondary" type="button" onClick={onClose}>Hủy</button>
+            <button className="btn btn-secondary" type="button" onClick={onClose}>{tr("Hủy")}</button>
             <button className="btn btn-primary" type="submit" disabled={saving}>
-              {saving ? 'Đang lưu...' : subject ? 'Lưu thay đổi' : 'Tạo môn học'}
+              {saving ? tr("Đang lưu...") : subject ? tr("Lưu thay đổi") : tr("Tạo môn học")}
             </button>
           </div>
         </form>
@@ -201,6 +204,8 @@ function SubjectModal({ subject, departments, saving, error, onClose, onSubmit, 
 }
 
 function DepartmentModal({ department, saving, error, onClose, onSubmit }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.subjectsText[text] || text) : text;
   const [form, setForm] = useState(() => department ? {
     code: department.code || '',
     name: department.name || '',
@@ -228,10 +233,10 @@ function DepartmentModal({ department, saving, error, onClose, onSubmit }) {
       <section className="module-modal__panel card" role="dialog" aria-modal="true" aria-labelledby="dept-modal-title">
         <div className="module-modal__header">
           <div>
-            <p className="module-page__eyebrow">Quản lý Khoa / Bộ môn</p>
-            <h2 id="dept-modal-title">{department ? 'Cập nhật Khoa / Bộ môn' : 'Thêm Khoa / Bộ môn mới'}</h2>
+            <p className="module-page__eyebrow">{tr("Quản lý Khoa / Bộ môn")}</p>
+            <h2 id="dept-modal-title">{department ? tr("Cập nhật Khoa / Bộ môn") : tr("Thêm Khoa / Bộ môn mới")}</h2>
           </div>
-          <button className="module-icon-button" type="button" onClick={onClose} aria-label="Đóng biểu mẫu">
+          <button className="module-icon-button" type="button" onClick={onClose} aria-label={tr("Đóng biểu mẫu")}>
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
         </div>
@@ -239,7 +244,7 @@ function DepartmentModal({ department, saving, error, onClose, onSubmit }) {
         <form onSubmit={submit}>
           <div className="module-form-grid">
             <div className="module-field">
-              <label htmlFor="dept-code">Mã Khoa / Bộ môn *</label>
+              <label htmlFor="dept-code">{tr("Mã Khoa / Bộ môn *")}</label>
               <input
                 id="dept-code"
                 className="module-input"
@@ -252,7 +257,7 @@ function DepartmentModal({ department, saving, error, onClose, onSubmit }) {
               />
             </div>
             <div className="module-field">
-              <label htmlFor="dept-status">Trạng thái hoạt động</label>
+              <label htmlFor="dept-status">{tr("Trạng thái hoạt động")}</label>
               <select
                 id="dept-status"
                 className="module-select"
@@ -260,18 +265,18 @@ function DepartmentModal({ department, saving, error, onClose, onSubmit }) {
                 onChange={(e) => setForm((curr) => ({ ...curr, is_active: e.target.value === 'true' }))}
                 style={{ width: '100%' }}
               >
-                <option value="true">Đang hoạt động</option>
-                <option value="false">Ngừng hoạt động</option>
+                <option value="true">{tr("Đang hoạt động")}</option>
+                <option value="false">{tr("Ngừng hoạt động")}</option>
               </select>
             </div>
             <div className="module-field module-field--full">
-              <label htmlFor="dept-name">Tên Khoa / Bộ môn *</label>
+              <label htmlFor="dept-name">{tr("Tên Khoa / Bộ môn *")}</label>
               <input
                 id="dept-name"
                 className="module-input"
                 value={form.name}
                 onChange={(e) => setForm((curr) => ({ ...curr, name: e.target.value }))}
-                placeholder="VD: Khoa Kỹ thuật Phần mềm"
+                placeholder={tr("VD: Khoa Kỹ thuật Phần mềm")}
                 maxLength={255}
                 required
               />
@@ -281,9 +286,9 @@ function DepartmentModal({ department, saving, error, onClose, onSubmit }) {
           {error && <div className="mt-4"><EduxAlert type="error" message={error} /></div>}
 
           <div className="module-modal__actions">
-            <button className="btn btn-secondary" type="button" onClick={onClose}>Hủy</button>
+            <button className="btn btn-secondary" type="button" onClick={onClose}>{tr("Hủy")}</button>
             <button className="btn btn-primary" type="submit" disabled={saving}>
-              {saving ? 'Đang lưu...' : department ? 'Lưu thay đổi' : 'Tạo Khoa'}
+              {saving ? tr("Đang lưu...") : department ? tr("Lưu thay đổi") : tr("Tạo Khoa")}
             </button>
           </div>
         </form>
@@ -294,6 +299,8 @@ function DepartmentModal({ department, saving, error, onClose, onSubmit }) {
 }
 
 export default function SubjectManagementPage() {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.subjectsText[text] || text) : text;
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('subjects');
   const [subjects, setSubjects] = useState([]);
@@ -338,12 +345,12 @@ export default function SubjectManagementPage() {
       setSubjects(response.data || []);
       setTotal(response.pagination?.total ?? response.total ?? 0);
     } catch (requestError) {
-      setError(errorMessage(requestError, 'Không thể tải danh sách môn học.'));
+      setError(errorMessage(requestError, tr("Không thể tải danh sách môn học.")));
       setSubjects([]);
     } finally {
       setLoading(false);
     }
-  }, [page, search, departmentFilter, includeInactive, loadDepartments]);
+  }, [page, search, departmentFilter, includeInactive, loadDepartments, lang]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -356,7 +363,7 @@ export default function SubjectManagementPage() {
       setModal(null);
       await load();
     } catch (requestError) {
-      setFormError(errorMessage(requestError, 'Không thể lưu môn học.'));
+      setFormError(errorMessage(requestError, tr("Không thể lưu môn học.")));
     } finally {
       setSaving(false);
     }
@@ -377,21 +384,21 @@ export default function SubjectManagementPage() {
       setDeptModal(null);
       await load();
     } catch (requestError) {
-      setFormError(errorMessage(requestError, 'Không thể lưu thông tin khoa.'));
+      setFormError(errorMessage(requestError, tr("Không thể lưu thông tin khoa.")));
     } finally {
       setSaving(false);
     }
   };
 
   const remove = async (subject) => {
-    if (!window.confirm(`Bạn có chắc muốn ngừng sử dụng môn “${subject.name}”?\n\nMôn học sẽ được đánh dấu không hoạt động để giữ nguyên dữ liệu liên quan.`)) return;
+    if (!window.confirm((lang === 'en' ? `Are you sure you want to deactivate “${subject.name}”?\n\nThe subject will be marked inactive to preserve related data.` : `Bạn có chắc muốn ngừng sử dụng môn “${subject.name}”?\n\nMôn học sẽ được đánh dấu không hoạt động để giữ nguyên dữ liệu liên quan.`))) return;
     setDeletingId(subject.id);
     setError('');
     try {
       await deleteSubject(subject.id);
       await load();
     } catch (requestError) {
-      setError(errorMessage(requestError, 'Không thể ngừng sử dụng môn học.'));
+      setError(errorMessage(requestError, tr("Không thể ngừng sử dụng môn học.")));
     } finally {
       setDeletingId('');
     }
@@ -404,7 +411,7 @@ export default function SubjectManagementPage() {
       await restoreSubject(subject.id);
       await load();
     } catch (requestError) {
-      setError(errorMessage(requestError, 'Không thể khôi phục môn học.'));
+      setError(errorMessage(requestError, tr("Không thể khôi phục môn học.")));
     } finally {
       setDeletingId('');
     }
@@ -412,14 +419,14 @@ export default function SubjectManagementPage() {
 
   const handleToggleDepartment = async (dept) => {
     if (dept.is_active) {
-      if (!window.confirm(`Bạn có chắc muốn ngừng hoạt động khoa “${dept.name} (${dept.code})”?`)) return;
+      if (!window.confirm((lang === 'en' ? `Are you sure you want to deactivate department “${dept.name} (${dept.code})”?` : `Bạn có chắc muốn ngừng hoạt động khoa “${dept.name} (${dept.code})”?`))) return;
       setDeletingId(dept.id);
       setError('');
       try {
         await deleteDepartment(dept.id);
         await load();
       } catch (requestError) {
-        setError(errorMessage(requestError, 'Không thể ngừng hoạt động khoa.'));
+        setError(errorMessage(requestError, tr("Không thể ngừng hoạt động khoa.")));
       } finally {
         setDeletingId('');
       }
@@ -430,7 +437,7 @@ export default function SubjectManagementPage() {
         await updateDepartment(dept.id, { is_active: true });
         await load();
       } catch (requestError) {
-        setError(errorMessage(requestError, 'Không thể kích hoạt lại khoa.'));
+        setError(errorMessage(requestError, tr("Không thể kích hoạt lại khoa.")));
       } finally {
         setDeletingId('');
       }
@@ -450,8 +457,8 @@ export default function SubjectManagementPage() {
       {/* 1. Header */}
       <header className="shrink-0 bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-5 py-4 shadow-xs mb-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl font-bold text-slate-900 m-0 tracking-tight">Quản lý Môn học & Khoa</h1>
-          <p className="text-sm text-slate-700 font-medium mt-1 m-0">Quản lý danh mục Khoa/Bộ môn, học phần và số tín chỉ.</p>
+          <h1 className="text-xl font-bold text-slate-900 m-0 tracking-tight">{tr("Quản lý Môn học & Khoa")}</h1>
+          <p className="text-sm text-slate-700 font-medium mt-1 m-0">{tr("Quản lý danh mục Khoa/Bộ môn, học phần và số tín chỉ.")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
@@ -460,7 +467,7 @@ export default function SubjectManagementPage() {
             onClick={() => { setFormError(''); setDeptModal({ type: 'create', department: null }); }}
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">domain_add</span>
-            <span>Thêm Khoa / Bộ môn</span>
+            <span>{tr("Thêm Khoa / Bộ môn")}</span>
           </button>
           <button
             className="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold shadow-xs transition inline-flex items-center gap-2 cursor-pointer"
@@ -468,7 +475,7 @@ export default function SubjectManagementPage() {
             onClick={() => { setFormError(''); setModal({ type: 'create', subject: null }); }}
           >
             <span className="material-symbols-outlined text-lg" aria-hidden="true">add</span>
-            <span>Thêm môn học</span>
+            <span>{tr("Thêm môn học")}</span>
           </button>
         </div>
       </header>
@@ -476,15 +483,15 @@ export default function SubjectManagementPage() {
       {/* 2. 3 Thẻ thống kê KPI strip (~48px) */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 shrink-0 mb-3">
         <div className="bg-white rounded-xl border border-slate-200/80 py-2.5 px-4 flex items-center justify-between min-h-[48px] shadow-2xs">
-          <div className="text-xs font-medium text-slate-500">Tổng số Khoa / Bộ môn</div>
+          <div className="text-xs font-medium text-slate-500">{tr("Tổng số Khoa / Bộ môn")}</div>
           <div className="text-lg font-bold text-slate-900">{departments.length}</div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200/80 py-2.5 px-4 flex items-center justify-between min-h-[48px] shadow-2xs">
-          <div className="text-xs font-medium text-slate-500">Danh mục Môn học</div>
+          <div className="text-xs font-medium text-slate-500">{tr("Danh mục Môn học")}</div>
           <div className="text-lg font-bold text-slate-900">{total}</div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200/80 py-2.5 px-4 flex items-center justify-between min-h-[48px] shadow-2xs">
-          <div className="text-xs font-medium text-slate-500">Tổng lớp học đang mở</div>
+          <div className="text-xs font-medium text-slate-500">{tr("Tổng lớp học đang mở")}</div>
           <div className="text-lg font-bold text-primary">
             {departments.reduce((sum, d) => sum + Number(d.class_count || 0), 0)}
           </div>
@@ -504,7 +511,7 @@ export default function SubjectManagementPage() {
             onClick={() => setActiveTab('subjects')}
           >
             <span className="material-symbols-outlined text-base" aria-hidden="true">menu_book</span>
-            <span>Danh mục Môn học ({total})</span>
+            <span>{tr("Danh mục Môn học (")}{total})</span>
           </button>
           <button
             type="button"
@@ -516,7 +523,7 @@ export default function SubjectManagementPage() {
             onClick={() => setActiveTab('departments')}
           >
             <span className="material-symbols-outlined text-base" aria-hidden="true">apartment</span>
-            <span>Khoa / Bộ môn ({departments.length})</span>
+            <span>{tr("Khoa / Bộ môn (")}{departments.length})</span>
           </button>
         </div>
 
@@ -531,18 +538,18 @@ export default function SubjectManagementPage() {
           >
             <div className="relative flex items-center">
               <span className="material-symbols-outlined absolute left-2.5 text-slate-400 text-base pointer-events-none">search</span>
-              <label className="sr-only" htmlFor="subject-search">Tìm môn học</label>
+              <label className="sr-only" htmlFor="subject-search">{tr("Tìm môn học")}</label>
               <input
                 id="subject-search"
                 className="h-9 w-44 sm:w-60 max-w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                 value={draftSearch}
                 onChange={(event) => setDraftSearch(event.target.value)}
-                placeholder="Tìm theo mã hoặc tên môn học"
+                placeholder={tr("Tìm theo mã hoặc tên môn học")}
                 maxLength={100}
               />
             </div>
 
-            <label className="sr-only" htmlFor="subject-dept-filter">Lọc theo khoa</label>
+            <label className="sr-only" htmlFor="subject-dept-filter">{tr("Lọc theo khoa")}</label>
             <select
               id="subject-dept-filter"
               className="h-9 max-w-[180px] sm:max-w-[220px] bg-white border border-slate-200 rounded-xl px-2.5 text-xs text-slate-700 focus:outline-none focus:border-primary shrink-0"
@@ -552,7 +559,7 @@ export default function SubjectManagementPage() {
                 setPage(1);
               }}
             >
-              <option value="">Tất cả Khoa / Bộ môn</option>
+              <option value="">{tr("Tất cả Khoa / Bộ môn")}</option>
               {departments.map((dept) => (
                 <option key={dept.id} value={dept.id}>
                   {dept.code} — {dept.name}
@@ -567,27 +574,27 @@ export default function SubjectManagementPage() {
                 checked={includeInactive}
                 onChange={(event) => { setIncludeInactive(event.target.checked); setPage(1); }}
               />
-              <span>Hiện môn ngừng hoạt động</span>
+              <span>{tr("Hiện môn ngừng hoạt động")}</span>
             </label>
 
             <button
               className="h-9 px-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-medium transition-colors"
               type="submit"
             >
-              Tìm kiếm
+              {tr("Tìm kiếm")}
             </button>
           </form>
         ) : (
           <div className="flex items-center gap-2 flex-wrap">
             <div className="relative flex items-center">
               <span className="material-symbols-outlined absolute left-2.5 text-slate-400 text-base pointer-events-none">search</span>
-              <label className="sr-only" htmlFor="dept-search">Tìm khoa</label>
+              <label className="sr-only" htmlFor="dept-search">{tr("Tìm khoa")}</label>
               <input
                 id="dept-search"
                 className="h-9 w-48 sm:w-72 max-w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                 value={deptSearch}
                 onChange={(event) => setDeptSearch(event.target.value)}
-                placeholder="Tìm theo mã khoa (SE, AI...) hoặc tên khoa"
+                placeholder={tr("Tìm theo mã khoa (SE, AI...) hoặc tên khoa")}
                 maxLength={100}
               />
             </div>
@@ -597,7 +604,7 @@ export default function SubjectManagementPage() {
               onClick={() => { setFormError(''); setDeptModal({ type: 'create', department: null }); }}
             >
               <span className="material-symbols-outlined text-base" aria-hidden="true">add</span>
-              <span>Tạo Khoa mới</span>
+              <span>{tr("Tạo Khoa mới")}</span>
             </button>
           </div>
         )}
@@ -606,7 +613,7 @@ export default function SubjectManagementPage() {
       {error && <div className="shrink-0 mb-3"><EduxAlert type="error" message={error} /></div>}
 
       {/* 4. Table card với scroll nội bộ và phân trang cố định */}
-      <section className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden shadow-xs" aria-label={activeTab === 'subjects' ? 'Danh sách môn học' : 'Danh sách Khoa / Bộ môn'}>
+      <section className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden shadow-xs" aria-label={activeTab === 'subjects' ? tr("Danh sách môn học") : tr("Danh sách Khoa / Bộ môn")}>
         {activeTab === 'subjects' ? (
           loading ? (
             <div className="flex-1 flex items-center justify-center p-8">
@@ -614,7 +621,7 @@ export default function SubjectManagementPage() {
                 <div className="inline-flex p-3 rounded-full bg-slate-100 text-slate-500 mb-2">
                   <span className="material-symbols-outlined text-2xl animate-spin">progress_activity</span>
                 </div>
-                <h2 className="text-sm font-semibold text-slate-700">Đang tải môn học...</h2>
+                <h2 className="text-sm font-semibold text-slate-700">{tr("Đang tải môn học...")}</h2>
               </div>
             </div>
           ) : subjects.length === 0 ? (
@@ -623,8 +630,8 @@ export default function SubjectManagementPage() {
                 <div className="inline-flex p-3 rounded-full bg-slate-100 text-slate-500 mb-2">
                   <span className="material-symbols-outlined text-2xl">menu_book</span>
                 </div>
-                <h2 className="text-sm font-semibold text-slate-700">Chưa có môn học phù hợp</h2>
-                <p className="text-xs text-slate-500 mt-1">Thay đổi bộ lọc hoặc thêm môn học mới vào danh mục đào tạo.</p>
+                <h2 className="text-sm font-semibold text-slate-700">{tr("Chưa có môn học phù hợp")}</h2>
+                <p className="text-xs text-slate-500 mt-1">{tr("Thay đổi bộ lọc hoặc thêm môn học mới vào danh mục đào tạo.")}</p>
               </div>
             </div>
           ) : (
@@ -633,12 +640,12 @@ export default function SubjectManagementPage() {
                 <table className="module-table w-full">
                   <thead className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">
                     <tr>
-                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">Môn học</th>
-                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">Khoa / Bộ môn</th>
-                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">Tín chỉ & Lớp học</th>
-                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">Trạng thái</th>
+                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">{tr("Môn học")}</th>
+                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">{tr("Khoa / Bộ môn")}</th>
+                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">{tr("Tín chỉ & Lớp học")}</th>
+                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">{tr("Trạng thái")}</th>
                       <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 text-center whitespace-nowrap">Kho Topic</th>
-                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 text-center whitespace-nowrap">Thao tác</th>
+                      <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 text-center whitespace-nowrap">{tr("Thao tác")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -649,7 +656,7 @@ export default function SubjectManagementPage() {
                           <td>
                             <div className="module-code">{subject.code}</div>
                             <div className="module-primary-text">{subject.name}</div>
-                            <div className="module-secondary-text">{subject.description || 'Chưa có mô tả'}</div>
+                            <div className="module-secondary-text">{subject.description || tr("Chưa có mô tả")}</div>
                           </td>
                           <td>
                             {subject.department_name || deptInfo ? (
@@ -658,27 +665,27 @@ export default function SubjectManagementPage() {
                                 <div className="module-primary-text">{subject.department_name || deptInfo?.name}</div>
                               </>
                             ) : (
-                              <span className="module-secondary-text">Chưa phân khoa</span>
+                              <span className="module-secondary-text">{tr("Chưa phân khoa")}</span>
                             )}
                           </td>
                           <td>
                             <div className="module-badges">
-                              <span className="module-badge">{subject.credits ?? 0} tín chỉ</span>
+                              <span className="module-badge">{subject.credits ?? 0} {tr("tín chỉ")}</span>
                               <button
                                 type="button"
                                 className="module-badge"
                                 style={{ cursor: 'pointer', background: 'var(--color-primary-light)', color: 'var(--color-primary)', border: '1px solid rgba(37, 99, 235, 0.2)' }}
                                 onClick={() => navigate(`/admin/classes?subject=${encodeURIComponent(subject.code)}`)}
-                                title={`Xem các lớp học môn ${subject.code}`}
+                                title={(lang === 'en' ? `View classes for ${subject.code}` : `Xem các lớp học môn ${subject.code}`)}
                               >
                                 <span className="material-symbols-outlined" style={{ fontSize: 15 }}>class</span>
-                                {subject.class_count ?? 0} lớp
+                                {subject.class_count ?? 0} {tr("lớp")}
                               </button>
                             </div>
                           </td>
                           <td>
                             <span className={`module-badge ${subject.is_active ? 'module-badge--success' : 'module-badge--muted'}`}>
-                              {subject.is_active ? 'Đang hoạt động' : 'Ngừng hoạt động'}
+                              {subject.is_active ? tr("Đang hoạt động") : tr("Ngừng hoạt động")}
                             </span>
                           </td>
                           <td style={{ textAlign: 'center' }}>
@@ -686,8 +693,8 @@ export default function SubjectManagementPage() {
                               className="module-icon-button"
                               type="button"
                               onClick={() => setTopicSubject(subject)}
-                              aria-label={`Kho Topic của ${subject.name}`}
-                              title="Quản lý Kho Canonical Topic môn học"
+                              aria-label={(lang === 'en' ? `Topic repository for ${subject.name}` : `Kho Topic của ${subject.name}`)}
+                              title={tr("Quản lý Kho Canonical Topic môn học")}
                               style={{ color: 'var(--color-primary)' }}
                             >
                               <span className="material-symbols-outlined">category</span>
@@ -698,11 +705,11 @@ export default function SubjectManagementPage() {
                             <div className="module-row__actions" style={{ justifyContent: 'center' }}>
                               {subject.is_active ? (
                                 <>
-                                  <button className="module-icon-button" type="button" onClick={() => { setFormError(''); setModal({ type: 'edit', subject }); }} aria-label={`Sửa ${subject.name}`} title="Sửa môn học"><span className="material-symbols-outlined">edit</span></button>
-                                  <button className="module-icon-button module-icon-button--danger" type="button" disabled={deletingId !== ''} onClick={() => remove(subject)} aria-label={`Ngừng sử dụng ${subject.name}`} title="Ngừng sử dụng"><span className="material-symbols-outlined">delete</span></button>
+                                  <button className="module-icon-button" type="button" onClick={() => { setFormError(''); setModal({ type: 'edit', subject }); }} aria-label={(lang === 'en' ? `Edit ${subject.name}` : `Sửa ${subject.name}`)} title={tr("Sửa môn học")}><span className="material-symbols-outlined">edit</span></button>
+                                  <button className="module-icon-button module-icon-button--danger" type="button" disabled={deletingId !== ''} onClick={() => remove(subject)} aria-label={(lang === 'en' ? `Deactivate ${subject.name}` : `Ngừng sử dụng ${subject.name}`)} title={tr("Ngừng sử dụng")}><span className="material-symbols-outlined">delete</span></button>
                                 </>
                               ) : (
-                                <button className="module-icon-button" type="button" disabled={deletingId !== ''} onClick={() => restore(subject)} aria-label={`Khôi phục ${subject.name}`} title="Khôi phục môn học"><span className="material-symbols-outlined">restore_from_trash</span></button>
+                                <button className="module-icon-button" type="button" disabled={deletingId !== ''} onClick={() => restore(subject)} aria-label={(lang === 'en' ? `Restore ${subject.name}` : `Khôi phục ${subject.name}`)} title={tr("Khôi phục môn học")}><span className="material-symbols-outlined">restore_from_trash</span></button>
                               )}
                             </div>
                           </td>
@@ -714,10 +721,10 @@ export default function SubjectManagementPage() {
               </div>
               {!loading && total > 0 && (
                 <div className="shrink-0 module-pagination border-t border-slate-100 bg-slate-50/50 p-3 px-5 flex items-center justify-between">
-                  <span className="text-xs text-slate-500">Hiển thị {(page - 1) * limit + 1}–{Math.min(page * limit, total)} trong {total} môn học</span>
+                  <span className="text-xs text-slate-500">{tr("Hiển thị")} {(page - 1) * limit + 1}–{Math.min(page * limit, total)} {tr("trong")} {total} {tr("môn học")}</span>
                   <div className="module-pagination__buttons flex items-center gap-2">
-                    <button className="btn btn-secondary h-8 px-3 text-xs" type="button" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>Trước</button>
-                    <button className="btn btn-secondary h-8 px-3 text-xs" type="button" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Sau</button>
+                    <button className="btn btn-secondary h-8 px-3 text-xs" type="button" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>{tr("Trước")}</button>
+                    <button className="btn btn-secondary h-8 px-3 text-xs" type="button" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>{tr("Sau")}</button>
                   </div>
                 </div>
               )}
@@ -730,8 +737,8 @@ export default function SubjectManagementPage() {
                 <div className="inline-flex p-3 rounded-full bg-slate-100 text-slate-500 mb-2">
                   <span className="material-symbols-outlined text-2xl">apartment</span>
                 </div>
-                <h2 className="text-sm font-semibold text-slate-700">Chưa có Khoa / Bộ môn phù hợp</h2>
-                <p className="text-xs text-slate-500 mt-1">Thêm Khoa mới để gán cho môn học, giảng viên và sinh viên.</p>
+                <h2 className="text-sm font-semibold text-slate-700">{tr("Chưa có Khoa / Bộ môn phù hợp")}</h2>
+                <p className="text-xs text-slate-500 mt-1">{tr("Thêm Khoa mới để gán cho môn học, giảng viên và sinh viên.")}</p>
               </div>
             </div>
           ) : (
@@ -739,11 +746,11 @@ export default function SubjectManagementPage() {
               <table className="module-table w-full">
                 <thead className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">
                   <tr>
-                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">Khoa / Bộ môn</th>
-                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">Môn học trực thuộc</th>
-                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">Nhân sự & Sinh viên</th>
-                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">Trạng thái</th>
-                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 text-center whitespace-nowrap" aria-label="Thao tác">Thao tác</th>
+                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200">{tr("Khoa / Bộ môn")}</th>
+                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">{tr("Môn học trực thuộc")}</th>
+                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">{tr("Nhân sự & Sinh viên")}</th>
+                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 whitespace-nowrap">{tr("Trạng thái")}</th>
+                    <th className="sticky top-0 bg-slate-50 z-10 border-b border-slate-200 text-center whitespace-nowrap" aria-label={tr("Thao tác")}>{tr("Thao tác")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -764,32 +771,32 @@ export default function SubjectManagementPage() {
                               setPage(1);
                               setActiveTab('subjects');
                             }}
-                            title={`Lọc danh sách môn học thuộc khoa ${dept.code}`}
+                            title={(lang === 'en' ? `Filter subjects by department ${dept.code}` : `Lọc danh sách môn học thuộc khoa ${dept.code}`)}
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: 15 }}>menu_book</span>
-                            {dept.subject_count ?? 0} môn học
+                            {dept.subject_count ?? 0} {tr("môn học")}
                           </button>
                           <button
                             type="button"
                             className="module-badge module-badge--muted"
                             style={{ cursor: 'pointer' }}
                             onClick={() => navigate(`/admin/classes?department=${encodeURIComponent(dept.code)}`)}
-                            title={`Xem các lớp học thuộc khoa ${dept.code}`}
+                            title={(lang === 'en' ? `View classes in department ${dept.code}` : `Xem các lớp học thuộc khoa ${dept.code}`)}
                           >
                             <span className="material-symbols-outlined" style={{ fontSize: 15 }}>class</span>
-                            {dept.class_count ?? 0} lớp
+                            {dept.class_count ?? 0} {tr("lớp")}
                           </button>
                         </div>
                       </td>
                       <td>
                         <div className="module-badges">
-                          <span className="module-badge">{dept.lecturer_count ?? 0} Giảng viên</span>
-                          <span className="module-badge module-badge--muted">{dept.student_count ?? 0} Sinh viên</span>
+                          <span className="module-badge">{dept.lecturer_count ?? 0} {tr("Giảng viên")}</span>
+                          <span className="module-badge module-badge--muted">{dept.student_count ?? 0} {tr("Sinh viên")}</span>
                         </div>
                       </td>
                       <td>
                         <span className={`module-badge ${dept.is_active !== false ? 'module-badge--success' : 'module-badge--muted'}`}>
-                          {dept.is_active !== false ? 'Đang hoạt động' : 'Ngừng hoạt động'}
+                          {dept.is_active !== false ? tr("Đang hoạt động") : tr("Ngừng hoạt động")}
                         </span>
                       </td>
                       <td>
@@ -798,8 +805,8 @@ export default function SubjectManagementPage() {
                             className="module-icon-button"
                             type="button"
                             onClick={() => { setFormError(''); setDeptModal({ type: 'edit', department: dept }); }}
-                            aria-label={`Sửa ${dept.name}`}
-                            title="Chỉnh sửa Khoa"
+                            aria-label={(lang === 'en' ? `Edit ${dept.name}` : `Sửa ${dept.name}`)}
+                            title={tr("Chỉnh sửa Khoa")}
                           >
                             <span className="material-symbols-outlined">edit</span>
                           </button>
@@ -808,8 +815,8 @@ export default function SubjectManagementPage() {
                             type="button"
                             disabled={deletingId === dept.id}
                             onClick={() => handleToggleDepartment(dept)}
-                            aria-label={dept.is_active !== false ? `Ngừng hoạt động ${dept.name}` : `Kích hoạt ${dept.name}`}
-                            title={dept.is_active !== false ? 'Ngừng hoạt động Khoa' : 'Kích hoạt lại Khoa'}
+                            aria-label={dept.is_active !== false ? (lang === 'en' ? `Deactivate ${dept.name}` : `Ngừng hoạt động ${dept.name}`) : (lang === 'en' ? `Activate ${dept.name}` : `Kích hoạt ${dept.name}`)}
+                            title={dept.is_active !== false ? tr("Ngừng hoạt động Khoa") : tr("Kích hoạt lại Khoa")}
                           >
                             <span className="material-symbols-outlined">
                               {dept.is_active !== false ? 'block' : 'restart_alt'}

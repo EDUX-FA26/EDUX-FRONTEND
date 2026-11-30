@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../../contexts/LanguageContext';
 import {
   getUsers,
@@ -12,6 +13,8 @@ import {
 import EduxAlert from '../../components/common/EduxAlert';
 
 function UserRow({ user: u, onEdit, onToggleStatus }) {
+  const { lang, t } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.usersText[text] || text) : text;
   const isSuspended = u.is_active === false;
 
   return (
@@ -24,7 +27,7 @@ function UserRow({ user: u, onEdit, onToggleStatus }) {
         </div>
         <div className="min-w-0 flex-1">
           <p className="truncate" style={{ fontSize: '0.875rem', fontWeight: 700, color: 'var(--color-ink)', margin: '0 0 2px' }}>
-            {u.full_name || '—'} {u.student_code && <span style={{ fontSize: '0.75rem', color: 'var(--color-ink-muted)', fontWeight: 500 }}>({u.student_code})</span>} {u.department_name && <span style={{ fontSize: '0.72rem', padding: '2px 7px', borderRadius: '10px', background: 'var(--color-surface-hover)', color: 'var(--color-ink-muted)', fontWeight: 600, marginLeft: '4px' }}>{u.department_code ? `${u.department_code} • ` : ''}{u.department_name}</span>} {isSuspended && <span style={{ color: '#ef4444', fontSize: '0.75rem', fontWeight: 600 }}>• Bị tạm khóa</span>}
+            {u.full_name || '—'} {u.student_code && <span style={{ fontSize: '0.75rem', color: 'var(--color-ink-muted)', fontWeight: 500 }}>({u.student_code})</span>} {u.department_name && <span style={{ fontSize: '0.72rem', padding: '2px 7px', borderRadius: '10px', background: 'var(--color-surface-hover)', color: 'var(--color-ink-muted)', fontWeight: 600, marginLeft: '4px' }}>{u.department_code ? `${u.department_code} • ` : ''}{u.department_name}</span>} {isSuspended && <span style={{ color: '#ef4444', fontSize: '0.75rem', fontWeight: 600 }}>{tr("• Bị tạm khóa")}</span>}
           </p>
           <p className="truncate" style={{ fontSize: '0.75rem', color: 'var(--color-ink-muted)', margin: 0, fontFamily: 'var(--font-mono)' }}>{u.email}</p>
         </div>
@@ -32,14 +35,14 @@ function UserRow({ user: u, onEdit, onToggleStatus }) {
       <div style={{ textAlign: 'right', flexShrink: 0, display: 'flex', alignItems: 'center', gap: '14px' }}>
         <div>
           <span className={`badge ${u.role === 'student' ? 'badge-orange' : (u.role === 'admin' ? 'badge-purple' : 'badge-teal')}`} style={u.role === 'admin' ? { background: '#f3e8ff', color: '#7c3aed' } : {}}>
-            {u.role === 'student' ? 'Sinh viên' : (u.role === 'lecturer' ? 'Giảng viên' : 'Quản trị viên')}
+            {u.role === 'student' ? tr("Sinh viên") : (u.role === 'lecturer' ? tr("Giảng viên") : tr("Quản trị viên"))}
           </span>
-          <p style={{ fontSize: '0.6875rem', color: 'var(--color-ink-soft)', marginTop: '4px' }}>{new Date(u.created_at || Date.now()).toLocaleDateString('vi-VN')}</p>
+          <p style={{ fontSize: '0.6875rem', color: 'var(--color-ink-soft)', marginTop: '4px' }}>{new Date(u.created_at || Date.now()).toLocaleDateString(lang === 'en' ? 'en-US' : 'vi-VN')}</p>
         </div>
-        
+
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           {/* Nút Chỉnh sửa User (SRS 3.7.6) */}
-          <button 
+          <button
             type="button"
             onClick={() => onEdit(u)}
             style={{
@@ -47,7 +50,7 @@ function UserRow({ user: u, onEdit, onToggleStatus }) {
               padding: '6px 10px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '4px',
               color: 'var(--color-ink)', transition: 'all 0.2s'
             }}
-            title="Chỉnh sửa thông tin"
+            title={tr("Chỉnh sửa thông tin")}
             onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-surface-hover)'; e.currentTarget.style.borderColor = 'var(--color-primary)'; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; e.currentTarget.style.borderColor = 'var(--color-border)'; }}
           >
@@ -56,7 +59,7 @@ function UserRow({ user: u, onEdit, onToggleStatus }) {
 
           {/* Nút Khóa / Mở khóa User (SRS 3.7.6) */}
           {u.role !== 'admin' && (
-            <button 
+            <button
               type="button"
               onClick={() => onToggleStatus(u.id, !isSuspended, u.full_name || u.email)}
               style={{
@@ -65,7 +68,7 @@ function UserRow({ user: u, onEdit, onToggleStatus }) {
                 color: isSuspended ? '#10b981' : '#ef4444',
                 transition: 'all 0.2s'
               }}
-              title={isSuspended ? "Kích hoạt lại tài khoản" : "Tạm khóa tài khoản"}
+              title={isSuspended ? tr("Kích hoạt lại tài khoản") : tr("Tạm khóa tài khoản")}
               onMouseEnter={(e) => e.currentTarget.style.background = isSuspended ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)'}
               onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
             >
@@ -82,8 +85,10 @@ function UserRow({ user: u, onEdit, onToggleStatus }) {
 
 export default function UserManagementPage() {
   const { t, lang } = useLanguage();
+  const tr = (text) => lang === 'en' ? (t.schoolAdmin.usersText[text] || text) : text;
   const uLang = t?.schoolAdmin?.users;
   const [users, setUsers] = useState([]);
+  const [quota, setQuota] = useState(null);
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -127,9 +132,12 @@ export default function UserManagementPage() {
     setLoading(true);
     setError(null);
     getUsers()
-      .then((res) => setUsers(res.data || []))
-      .catch((err) => { 
-        setError(err.response?.data?.message || 'Không thể tải danh sách người dùng.');
+      .then((res) => {
+        setUsers(res.data || []);
+        if (res.quota) setQuota(res.quota);
+      })
+      .catch((err) => {
+        setError(err.response?.data?.message || tr("Không thể tải danh sách người dùng."));
         setUsers([]);
       })
       .finally(() => setLoading(false));
@@ -144,21 +152,21 @@ export default function UserManagementPage() {
 
   // Suspend / Activate User (SRS 3.7.6)
   const handleToggleStatus = async (id, suspend, name) => {
-    const actionText = suspend ? 'tạm khóa' : 'kích hoạt lại';
-    if (!window.confirm(`Bạn có chắc muốn ${actionText} tài khoản của "${name}"?\n(Người dùng bị tạm khóa sẽ không thể đăng nhập vào hệ thống).`)) return;
+    const actionText = suspend ? tr("tạm khóa") : tr("kích hoạt lại");
+    if (!window.confirm((lang === 'en' ? `Are you sure you want to ${actionText} the account for "${name}"?\n(A suspended user cannot sign in).` : `Bạn có chắc muốn ${actionText} tài khoản của "${name}"?\n(Người dùng bị tạm khóa sẽ không thể đăng nhập vào hệ thống).`))) return;
     try {
       await toggleUserStatus(id, suspend);
-      setUsers(users.map(u => u.id === id ? { ...u, is_active: !suspend } : u));
+      fetchUsers();
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: `Đã ${actionText} tài khoản "${name}" thành công!`,
+        title: tr("Thành công!"),
+        message: (lang === 'en' ? `The account for "${name}" was ${suspend ? 'suspended' : 'reactivated'} successfully!` : `Đã ${actionText} tài khoản "${name}" thành công!`),
       });
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || "Lỗi khi cập nhật trạng thái tài khoản!",
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Lỗi khi cập nhật trạng thái tài khoản!"),
       });
     }
   };
@@ -179,8 +187,8 @@ export default function UserManagementPage() {
       await createUser(payload);
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: 'Tạo tài khoản người dùng mới thành công!',
+        title: tr("Thành công!"),
+        message: tr("Tạo tài khoản người dùng mới thành công!"),
       });
       setShowCreateModal(false);
       setCreateFormData({ email: '', full_name: '', password: '', role: 'student', student_code: '', department_id: '' });
@@ -188,8 +196,8 @@ export default function UserManagementPage() {
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || "Lỗi khi tạo người dùng",
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Lỗi khi tạo người dùng"),
       });
     } finally {
       setCreateLoading(false);
@@ -226,16 +234,17 @@ export default function UserManagementPage() {
 
       setUsers(prev => prev.map(u => (u.id === editingUser.id ? { ...u, ...updated } : u)));
       setEditingUser(null);
+      fetchUsers();
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: 'Cập nhật thông tin người dùng thành công!',
+        title: tr("Thành công!"),
+        message: tr("Cập nhật thông tin người dùng thành công!"),
       });
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || "Lỗi khi cập nhật thông tin người dùng",
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Lỗi khi cập nhật thông tin người dùng"),
       });
     } finally {
       setEditLoading(false);
@@ -253,15 +262,15 @@ export default function UserManagementPage() {
       setImportedResult(res.data);
       setAlertState({
         type: 'success',
-        title: 'Thành công!',
-        message: `Import thành công dữ liệu từ file Excel!`,
+        title: tr("Thành công!"),
+        message: (lang === 'en' ? `Excel data imported successfully!` : `Import thành công dữ liệu từ file Excel!`),
       });
       fetchUsers();
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: 'Đã xảy ra lỗi!',
-        message: err.response?.data?.message || "Lỗi khi import file Excel!",
+        title: tr("Đã xảy ra lỗi!"),
+        message: err.response?.data?.message || tr("Lỗi khi import file Excel!"),
       });
     } finally {
       setImporting(false);
@@ -272,11 +281,11 @@ export default function UserManagementPage() {
   // Filter & Search & Pagination logic (SRS 3.7.8)
   const filteredUsers = users.filter(u => {
     const matchRole = roleFilter === 'all' || u.role === roleFilter;
-    const matchStatus = statusFilter === 'all' || 
-      (statusFilter === 'active' && u.is_active !== false) || 
+    const matchStatus = statusFilter === 'all' ||
+      (statusFilter === 'active' && u.is_active !== false) ||
       (statusFilter === 'suspended' && u.is_active === false);
-    const matchSearch = searchQuery === '' || 
-      u.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    const matchSearch = searchQuery === '' ||
+      u.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       u.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
       u.student_code?.toLowerCase().includes(searchQuery.toLowerCase());
     return matchRole && matchStatus && matchSearch;
@@ -308,62 +317,123 @@ export default function UserManagementPage() {
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <h1 className="text-xl font-bold text-slate-900 m-0 tracking-tight">
-              {uLang?.title || "Quản lý Người dùng"}
+              {uLang?.title || tr("Quản lý Người dùng")}
             </h1>
             <span className="bg-white text-[#EA580C] border border-orange-200 text-xs font-semibold px-2.5 py-0.5 rounded-full shadow-2xs">
-              {users.length} {lang === "en" ? "accounts" : "tài khoản"}
+              {users.length} {lang === "en" ? "accounts" : tr("tài khoản")}
             </span>
           </div>
           <p className="text-sm text-slate-700 font-medium mt-1 m-0">
-            {uLang?.subtitle || "Xem, phân quyền và quản lý tài khoản người dùng trong hệ thống"}
+            {uLang?.subtitle || tr("Xem, phân quyền và quản lý tài khoản người dùng trong hệ thống")}
           </p>
         </div>
         <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
-          <button 
+          <button
             type="button"
-            onClick={() => setShowGuide(!showGuide)} 
+            onClick={() => setShowGuide(!showGuide)}
             className="h-9.5 px-3.5 rounded-xl bg-white hover:bg-orange-50 border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs shrink-0 transition inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>info</span>
-            <span>{lang === "en" ? "Import Template" : "Mẫu file Import"}</span>
+            <span>{lang === "en" ? "Import Template" : tr("Mẫu file Import")}</span>
           </button>
 
-          <input 
-            type="file" 
-            accept=".xlsx, .xls, .csv" 
-            style={{ display: 'none' }} 
-            ref={fileInputRef} 
-            onChange={handleImportExcel} 
+          <input
+            type="file"
+            accept=".xlsx, .xls, .csv"
+            style={{ display: 'none' }}
+            ref={fileInputRef}
+            onChange={handleImportExcel}
           />
-          <button 
+          <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={importing}
             className="h-9.5 px-3.5 rounded-xl bg-white hover:bg-orange-50 border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs shrink-0 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>upload_file</span>
-            <span>{importing ? (lang === "en" ? "Processing..." : "Đang xử lý...") : (uLang?.btnImport || "Import Excel")}</span>
+            <span>{importing ? (lang === "en" ? "Processing..." : tr("Đang xử lý...")) : (uLang?.btnImport || "Import Excel")}</span>
           </button>
-          
-          <button 
+
+          <button
             type="button"
             onClick={() => setShowCreateModal(true)}
             className="h-9.5 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs shrink-0 transition inline-flex items-center gap-1.5 cursor-pointer"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>person_add</span>
-            <span>{uLang?.btnCreate || "Thêm Người Dùng"}</span>
+            <span>{uLang?.btnCreate || tr("Thêm Người Dùng")}</span>
           </button>
 
-          <button 
+          <button
             type="button"
-            onClick={fetchUsers} 
+            onClick={fetchUsers}
             className="h-9.5 px-3.5 rounded-xl bg-white hover:bg-orange-50 border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs shrink-0 transition inline-flex items-center gap-1.5 cursor-pointer"
-            title={lang === "en" ? "Refresh list" : "Làm mới danh sách"}
+            title={lang === "en" ? "Refresh list" : tr("Làm mới danh sách")}
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>refresh</span>
           </button>
         </div>
       </div>
+
+      {/* Student Subscription Quota Bar */}
+      {quota && quota.student_limit !== null && quota.student_limit !== undefined && (
+        <div
+          className={`shrink-0 mb-3 rounded-xl border px-4 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+            quota.is_limit_reached || quota.is_expired
+              ? "border-rose-200 bg-rose-50/90 text-rose-900"
+              : quota.student_usage_percent >= 80
+              ? "border-amber-200 bg-amber-50/90 text-amber-900"
+              : "border-slate-200 bg-white text-slate-700"
+          }`}
+        >
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-2 flex-wrap text-xs font-semibold">
+              <span className="flex items-center gap-1.5">
+                <span className="material-symbols-outlined" style={{ fontSize: "17px" }}>
+                  {quota.is_limit_reached || quota.is_expired ? "warning" : "group"}
+                </span>
+                <span>
+                  {quota.plan_name || tr("Gói dịch vụ")} {tr("· Hạn mức sinh viên:")}{" "}
+                  <strong>
+                    {Number(quota.active_students).toLocaleString("vi-VN")} /{" "}
+                    {Number(quota.student_limit).toLocaleString("vi-VN")}
+                  </strong>{" "}
+                  ({quota.student_usage_percent}%)
+                </span>
+              </span>
+              <span className="text-xs font-bold">
+                {quota.is_expired
+                  ? tr("Gói dịch vụ đã hết hạn")
+                  : quota.is_limit_reached
+                  ? tr("Đã đạt giới hạn (còn 0 suất). Vui lòng nâng cấp gói để thêm sinh viên.")
+                  : (lang === 'en' ? `${Number(quota.remaining_student_slots).toLocaleString("vi-VN")} student slots remaining` : `Còn lại ${Number(quota.remaining_student_slots).toLocaleString("vi-VN")} suất`)}
+              </span>
+            </div>
+            <div className="w-full h-1.5 rounded-full bg-slate-200/70 overflow-hidden mt-1.5">
+              <div
+                className={`h-full rounded-full transition-all ${
+                  quota.is_limit_reached || quota.is_expired
+                    ? "bg-rose-500"
+                    : quota.student_usage_percent >= 80
+                    ? "bg-amber-500"
+                    : "bg-emerald-500"
+                }`}
+                style={{ width: `${quota.student_usage_percent}%` }}
+              />
+            </div>
+          </div>
+
+          <Link
+            to="/admin/profile"
+            className={`shrink-0 inline-flex items-center gap-1 px-3 h-8 rounded-lg text-xs font-bold transition no-underline ${
+              quota.is_limit_reached || quota.is_expired
+                ? "bg-rose-600 hover:bg-rose-700 text-white"
+                : "bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200"
+            }`}
+          >
+            <span>{quota.is_limit_reached || quota.is_expired ? tr("Nâng cấp gói ngay") : tr("Xem gói & nâng cấp")}</span>
+          </Link>
+        </div>
+      )}
 
       {/* Alert Notification */}
       {alertState && (
@@ -381,21 +451,21 @@ export default function UserManagementPage() {
       {showGuide && (
         <div className="shrink-0 mb-3 card animate-fade-in" style={{ padding: '16px 20px', background: 'rgba(234, 88, 12, 0.05)', border: '1px solid rgba(234, 88, 12, 0.2)', borderRadius: '14px' }}>
           <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--color-primary)', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span className="material-symbols-outlined">lightbulb</span> Cấu trúc File Import Danh Sách Người Dùng (.xlsx, .csv)
+            <span className="material-symbols-outlined">lightbulb</span> {tr("Cấu trúc File Import Danh Sách Người Dùng (.xlsx, .csv)")}
           </h3>
           <p style={{ color: 'var(--color-ink-muted)', marginBottom: '12px', fontSize: '0.875rem', lineHeight: '1.5' }}>
-            Hệ thống hỗ trợ các cột tiêu đề ở dòng 1 (không phân biệt hoa thường/dấu). Mật khẩu tạm thời sẽ được tự động khởi tạo và hiển thị sau khi import:
+            {tr("Hệ thống hỗ trợ các cột tiêu đề ở dòng 1 (không phân biệt hoa thường/dấu). Mật khẩu tạm thời sẽ được tự động khởi tạo và hiển thị sau khi import:")}
           </p>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             {[
-              { col: 'Full Name / Họ và tên', req: true },
+              { col: tr("Full Name / Họ và tên"), req: true },
               { col: 'Email', req: true },
-              { col: 'Role / Vai trò (student / lecturer)', req: true },
+              { col: tr("Role / Vai trò (student / lecturer)"), req: true },
               { col: 'Student Code / MSSV', req: false },
               { col: 'Department ID / Khoa', req: false }
             ].map((item, idx) => (
               <span key={idx} style={{ padding: '6px 14px', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: '20px', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink)' }}>
-                {item.col} {item.req ? <strong style={{ color: '#ef4444' }}>*</strong> : <span style={{ color: 'var(--color-ink-muted)' }}>(tùy chọn)</span>}
+                {item.col} {item.req ? <strong style={{ color: '#ef4444' }}>*</strong> : <span style={{ color: 'var(--color-ink-muted)' }}>{tr("(tùy chọn)")}</span>}
               </span>
             ))}
           </div>
@@ -409,36 +479,36 @@ export default function UserManagementPage() {
           <div className="flex items-center gap-2.5 flex-1 min-w-[200px] flex-wrap">
             <div className="relative flex-1 min-w-[180px] max-w-sm">
               <span className="material-symbols-outlined" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-ink-muted)', fontSize: '20px' }}>search</span>
-              <input 
-                type="text" 
-                placeholder={uLang?.searchPlaceholder || "Tìm theo tên, email hoặc MSSV..."} 
+              <input
+                type="text"
+                placeholder={uLang?.searchPlaceholder || tr("Tìm theo tên, email hoặc MSSV...")}
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 style={{ width: '100%', padding: '9px 12px 9px 38px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', outline: 'none', fontSize: '0.875rem' }}
               />
             </div>
-            <select 
-              value={roleFilter} 
+            <select
+              value={roleFilter}
               onChange={e => setRoleFilter(e.target.value)}
               className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none shrink-0"
             >
-              <option value="all">{uLang?.filterRoleAll || "Tất cả vai trò"}</option>
-              <option value="student">{uLang?.filterRoleStudent || "Sinh viên"}</option>
-              <option value="lecturer">{uLang?.filterRoleLecturer || "Giảng viên"}</option>
-              <option value="admin">{uLang?.filterRoleAdmin || "Quản trị viên"}</option>
+              <option value="all">{uLang?.filterRoleAll || tr("Tất cả vai trò")}</option>
+              <option value="student">{uLang?.filterRoleStudent || tr("Sinh viên")}</option>
+              <option value="lecturer">{uLang?.filterRoleLecturer || tr("Giảng viên")}</option>
+              <option value="admin">{uLang?.filterRoleAdmin || tr("Quản trị viên")}</option>
             </select>
-            <select 
-              value={statusFilter} 
+            <select
+              value={statusFilter}
               onChange={e => setStatusFilter(e.target.value)}
               className="h-9 px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 cursor-pointer focus:outline-none shrink-0"
             >
-              <option value="all">{uLang?.filterStatusAll || "Tất cả trạng thái"}</option>
-              <option value="active">{uLang?.filterStatusActive || "Đang hoạt động"}</option>
-              <option value="suspended">{uLang?.filterStatusSuspended || "Bị tạm khóa"}</option>
+              <option value="all">{uLang?.filterStatusAll || tr("Tất cả trạng thái")}</option>
+              <option value="active">{uLang?.filterStatusActive || tr("Đang hoạt động")}</option>
+              <option value="suspended">{uLang?.filterStatusSuspended || tr("Bị tạm khóa")}</option>
             </select>
           </div>
           <div style={{ fontSize: '0.8125rem', color: 'var(--color-ink-muted)', fontWeight: 600 }} className="shrink-0">
-            {lang === "en" ? "Showing" : "Hiển thị"} <strong>{filteredUsers.length}</strong> {lang === "en" ? "results" : "kết quả"}
+            {lang === "en" ? "Showing" : tr("Hiển thị")} <strong>{filteredUsers.length}</strong> {lang === "en" ? "results" : tr("kết quả")}
           </div>
         </div>
 
@@ -465,17 +535,17 @@ export default function UserManagementPage() {
           ) : (
             <div>
               {paginatedUsers.map(u => (
-                <UserRow 
-                  key={u.id} 
-                  user={u} 
+                <UserRow
+                  key={u.id}
+                  user={u}
                   onEdit={handleOpenEdit}
-                  onToggleStatus={handleToggleStatus} 
+                  onToggleStatus={handleToggleStatus}
                 />
               ))}
               {paginatedUsers.length === 0 && (
                 <div style={{ textAlign: 'center', padding: '48px 20px', color: 'var(--color-ink-muted)' }}>
                   <span className="material-symbols-outlined" style={{ fontSize: '48px', opacity: 0.4, marginBottom: '12px' }}>person_off</span>
-                  <div style={{ fontSize: '1rem', fontWeight: 600 }}>Không tìm thấy người dùng nào phù hợp với bộ lọc.</div>
+                  <div style={{ fontSize: '1rem', fontWeight: 600 }}>{tr("Không tìm thấy người dùng nào phù hợp với bộ lọc.")}</div>
                 </div>
               )}
             </div>
@@ -489,14 +559,14 @@ export default function UserManagementPage() {
               Trang {currentPage} / {totalPages || 1}
             </span>
             <div style={{ display: 'flex', gap: '8px' }}>
-              <button 
+              <button
                 type="button"
                 onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                 disabled={currentPage === 1}
-                className="btn btn-outline" 
+                className="btn btn-outline"
                 style={{ padding: '6px 12px', border: '1px solid var(--color-border)', borderRadius: '6px', fontSize: '0.85rem' }}
               >
-                Trước
+                {tr("Trước")}
               </button>
               <div style={{ display: 'flex', gap: '4px' }}>
                 {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => {
@@ -524,14 +594,14 @@ export default function UserManagementPage() {
                   return null;
                 })}
               </div>
-              <button 
+              <button
                 type="button"
                 onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                 disabled={currentPage === totalPages}
-                className="btn btn-outline" 
+                className="btn btn-outline"
                 style={{ padding: '6px 12px', border: '1px solid var(--color-border)', borderRadius: '6px', fontSize: '0.85rem' }}
               >
-                Sau
+                {tr("Sau")}
               </button>
             </div>
           </div>
@@ -552,8 +622,8 @@ export default function UserManagementPage() {
           >
             {/* Header cố định */}
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-center justify-between" style={{ padding: '18px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>Thêm Người Dùng Mới</h2>
-              <button 
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>{tr("Thêm Người Dùng Mới")}</h2>
+              <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -561,42 +631,49 @@ export default function UserManagementPage() {
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>close</span>
               </button>
             </div>
-            
+
             {/* Form */}
             <form onSubmit={handleCreateUser} className="flex-1 min-h-0 flex flex-col overflow-hidden" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
               {/* Thân cuộn nội bộ */}
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Họ và tên *</label>
-                  <input required value={createFormData.full_name} onChange={e => setCreateFormData({...createFormData, full_name: e.target.value})} type="text" placeholder="Nguyễn Văn A" style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Họ và tên *")}</label>
+                  <input required value={createFormData.full_name} onChange={e => setCreateFormData({...createFormData, full_name: e.target.value})} type="text" placeholder={tr("Nguyễn Văn A")} style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Email đăng nhập *</label>
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Email đăng nhập *")}</label>
                   <input required value={createFormData.email} onChange={e => setCreateFormData({...createFormData, email: e.target.value})} type="email" placeholder="user@edu.vn" style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Mật khẩu khởi tạo *</label>
-                  <input required minLength={6} value={createFormData.password} onChange={e => setCreateFormData({...createFormData, password: e.target.value})} type="password" placeholder="Tối thiểu 6 ký tự" style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Mật khẩu khởi tạo *")}</label>
+                  <input required minLength={6} value={createFormData.password} onChange={e => setCreateFormData({...createFormData, password: e.target.value})} type="password" placeholder={tr("Tối thiểu 6 ký tự")} style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Vai trò hệ thống *</label>
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Vai trò hệ thống *")}</label>
                   <select value={createFormData.role} onChange={e => setCreateFormData({...createFormData, role: e.target.value})} style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', fontWeight: 600, boxSizing: 'border-box' }}>
-                    <option value="student">Sinh viên (Student)</option>
-                    <option value="lecturer">Giảng viên (Lecturer)</option>
-                    <option value="admin">Quản trị viên (Admin)</option>
+                    <option value="student">{tr("Sinh viên (Student)")}</option>
+                    <option value="lecturer">{tr("Giảng viên (Lecturer)")}</option>
+                    <option value="admin">{tr("Quản trị viên (Admin)")}</option>
                   </select>
                 </div>
+                {createFormData.role === 'student' && (quota?.is_limit_reached || quota?.is_expired) && (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 font-medium">
+                    {quota.is_expired
+                      ? tr("Gói dịch vụ của trường đã hết hạn. Không thể thêm sinh viên mới cho tới khi gia hạn.")
+                      : (lang === 'en' ? `The school has reached its limit of ${quota.active_students}/${quota.student_limit} students under "${quota.plan_name}". Student additions will be rejected; you can still add lecturers or upgrade the plan.` : `Trường đã đạt giới hạn ${quota.active_students}/${quota.student_limit} sinh viên của "${quota.plan_name}". Yêu cầu thêm sinh viên sẽ bị từ chối — bạn vẫn có thể thêm Giảng viên hoặc nâng cấp gói.`)}
+                  </div>
+                )}
                 {createFormData.role === 'student' && (
                   <div>
-                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Mã số sinh viên (MSSV)</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Mã số sinh viên (MSSV)")}</label>
                     <input value={createFormData.student_code} onChange={e => setCreateFormData({...createFormData, student_code: e.target.value})} type="text" placeholder="SE170001" style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
                   </div>
                 )}
                 {createFormData.role !== 'admin' && (
                   <div>
-                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Khoa / Bộ môn</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Khoa / Bộ môn")}</label>
                     <select value={createFormData.department_id} onChange={e => setCreateFormData({...createFormData, department_id: e.target.value})} style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }}>
-                      <option value="">-- Chưa chọn khoa --</option>
+                      <option value="">{tr("-- Chưa chọn khoa --")}</option>
                       {departments.map(dept => (
                         <option key={dept.id} value={dept.id}>{dept.code} — {dept.name}</option>
                       ))}
@@ -607,8 +684,8 @@ export default function UserManagementPage() {
 
               {/* Hàng nút cố định ở đáy */}
               <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-slate-50/50" style={{ padding: '16px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', gap: '12px', background: 'var(--color-surface-hover)' }}>
-                <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-outline" disabled={createLoading}>Hủy</button>
-                <button type="submit" disabled={createLoading} className="btn btn-primary">{createLoading ? 'Đang tạo...' : 'Tạo Tài Khoản'}</button>
+                <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-outline" disabled={createLoading}>{tr("Hủy")}</button>
+                <button type="submit" disabled={createLoading} className="btn btn-primary">{createLoading ? tr("Đang tạo...") : tr("Tạo Tài Khoản")}</button>
               </div>
             </form>
           </div>
@@ -631,9 +708,9 @@ export default function UserManagementPage() {
             {/* Header cố định */}
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-center justify-between" style={{ padding: '18px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>
-                Chỉnh Sửa Người Dùng
+                {tr("Chỉnh Sửa Người Dùng")}
               </h2>
-              <button 
+              <button
                 type="button"
                 onClick={() => setEditingUser(null)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -641,13 +718,13 @@ export default function UserManagementPage() {
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>close</span>
               </button>
             </div>
-            
+
             {/* Form */}
             <form onSubmit={handleUpdateUser} className="flex-1 min-h-0 flex flex-col overflow-hidden" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
               {/* Thân cuộn nội bộ */}
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Họ và tên *</label>
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Họ và tên *")}</label>
                   <input required value={editFormData.full_name} onChange={e => setEditFormData({...editFormData, full_name: e.target.value})} type="text" style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
                 </div>
                 <div>
@@ -655,24 +732,24 @@ export default function UserManagementPage() {
                   <input required value={editFormData.email} onChange={e => setEditFormData({...editFormData, email: e.target.value})} type="email" style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
                 </div>
                 <div>
-                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Vai trò hệ thống *</label>
+                  <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Vai trò hệ thống *")}</label>
                   <select value={editFormData.role} onChange={e => setEditFormData({...editFormData, role: e.target.value})} style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', fontWeight: 600, boxSizing: 'border-box' }}>
-                    <option value="student">Sinh viên (Student)</option>
-                    <option value="lecturer">Giảng viên (Lecturer)</option>
-                    <option value="admin">Quản trị viên (Admin)</option>
+                    <option value="student">{tr("Sinh viên (Student)")}</option>
+                    <option value="lecturer">{tr("Giảng viên (Lecturer)")}</option>
+                    <option value="admin">{tr("Quản trị viên (Admin)")}</option>
                   </select>
                 </div>
                 {editFormData.role === 'student' && (
                   <div>
-                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Mã số sinh viên (MSSV)</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Mã số sinh viên (MSSV)")}</label>
                     <input value={editFormData.student_code} onChange={e => setEditFormData({...editFormData, student_code: e.target.value})} type="text" style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }} />
                   </div>
                 )}
                 {editFormData.role !== 'admin' && (
                   <div>
-                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>Khoa / Bộ môn</label>
+                    <label style={{ fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-ink-muted)', marginBottom: '6px', display: 'block' }}>{tr("Khoa / Bộ môn")}</label>
                     <select value={editFormData.department_id} onChange={e => setEditFormData({...editFormData, department_id: e.target.value})} style={{ width: '100%', padding: '10px 14px', borderRadius: '8px', border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-ink)', boxSizing: 'border-box' }}>
-                      <option value="">-- Chưa chọn khoa --</option>
+                      <option value="">{tr("-- Chưa chọn khoa --")}</option>
                       {departments.map(dept => (
                         <option key={dept.id} value={dept.id}>{dept.code} — {dept.name}</option>
                       ))}
@@ -683,8 +760,8 @@ export default function UserManagementPage() {
 
               {/* Hàng nút cố định ở đáy */}
               <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-slate-50/50" style={{ padding: '16px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', gap: '12px', background: 'var(--color-surface-hover)' }}>
-                <button type="button" onClick={() => setEditingUser(null)} className="btn btn-outline" disabled={editLoading}>Hủy</button>
-                <button type="submit" disabled={editLoading} className="btn btn-primary">{editLoading ? 'Đang lưu...' : 'Lưu Thay Đổi'}</button>
+                <button type="button" onClick={() => setEditingUser(null)} className="btn btn-outline" disabled={editLoading}>{tr("Hủy")}</button>
+                <button type="submit" disabled={editLoading} className="btn btn-primary">{editLoading ? tr("Đang lưu...") : tr("Lưu Thay Đổi")}</button>
               </div>
             </form>
           </div>
@@ -706,8 +783,8 @@ export default function UserManagementPage() {
           >
             {/* Header cố định */}
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-center justify-between" style={{ padding: '18px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>Kết Quả Import Người Dùng</h2>
-              <button 
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)' }}>{tr("Kết Quả Import Người Dùng")}</h2>
+              <button
                 type="button"
                 onClick={() => setImportedResult(null)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -721,27 +798,27 @@ export default function UserManagementPage() {
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px', marginBottom: '20px' }}>
                 <div style={{ background: 'var(--color-surface-hover)', padding: '16px', borderRadius: '12px', textAlign: 'center' }}>
                   <div style={{ fontSize: '2rem', fontWeight: 800, color: '#10b981' }}>{importedResult.importedUsers || 0}</div>
-                  <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)' }}>Tài khoản đã tạo thành công</div>
+                  <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)' }}>{tr("Tài khoản đã tạo thành công")}</div>
                 </div>
                 <div style={{ background: 'var(--color-surface-hover)', padding: '16px', borderRadius: '12px', textAlign: 'center' }}>
                   <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--color-ink-muted)' }}>{importedResult.skippedUsers || 0}</div>
-                  <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)' }}>Bản ghi bỏ qua (trùng lặp)</div>
+                  <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)' }}>{tr("Bản ghi bỏ qua (trùng lặp)")}</div>
                 </div>
               </div>
 
               {importedResult.credentials?.length > 0 && (
                 <section style={{ marginBottom: '20px' }}>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px', color: 'var(--color-ink)' }}>Mật khẩu tạm thời khởi tạo — chỉ hiển thị lần này</h3>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px', color: 'var(--color-ink)' }}>{tr("Mật khẩu tạm thời khởi tạo — chỉ hiển thị lần này")}</h3>
                   <p style={{ color: 'var(--color-danger, #ef4444)', fontSize: '0.875rem', marginBottom: '12px' }}>
-                    Hãy sao lưu và bàn giao tài khoản an toàn cho người dùng. Đóng cửa sổ sẽ không thể xem lại mật khẩu này.
+                    {tr("Hãy sao lưu và bàn giao tài khoản an toàn cho người dùng. Đóng cửa sổ sẽ không thể xem lại mật khẩu này.")}
                   </p>
                   <div style={{ overflowX: 'auto', maxHeight: '240px', border: '1px solid var(--color-border)', borderRadius: '10px' }}>
                     <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
                       <thead>
                         <tr style={{ background: 'var(--color-surface-hover)' }}>
                           <th style={{ padding: '10px 12px' }}>Email</th>
-                          <th style={{ padding: '10px 12px' }}>Vai trò</th>
-                          <th style={{ padding: '10px 12px' }}>Mật khẩu tạm</th>
+                          <th style={{ padding: '10px 12px' }}>{tr("Vai trò")}</th>
+                          <th style={{ padding: '10px 12px' }}>{tr("Mật khẩu tạm")}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -760,11 +837,11 @@ export default function UserManagementPage() {
 
               {importedResult.results?.length > 0 && (
                 <section>
-                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '12px', color: 'var(--color-ink)' }}>Chi tiết xử lý từng dòng</h3>
+                  <h3 style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '12px', color: 'var(--color-ink)' }}>{tr("Chi tiết xử lý từng dòng")}</h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '200px', overflowY: 'auto' }}>
                     {importedResult.results.map((row) => (
                       <div key={`${row.row}-${row.email || 'invalid'}`} style={{ padding: '10px 12px', borderRadius: '8px', background: 'var(--color-surface-hover)', fontSize: '0.875rem' }}>
-                        Dòng {row.row}: {row.email || 'Không có email'} — {row.status === 'created' ? '✅ Đã tạo' : `⚠️ Bỏ qua: ${row.reason}`}
+                        {tr("Dòng")} {row.row}: {row.email || tr("Không có email")} — {row.status === 'created' ? tr("✅ Đã tạo") : (lang === 'en' ? `⚠️ Skipped: ${row.reason}` : `⚠️ Bỏ qua: ${row.reason}`)}
                       </div>
                     ))}
                   </div>
@@ -774,7 +851,7 @@ export default function UserManagementPage() {
 
             {/* Hàng nút cố định ở đáy */}
             <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end bg-slate-50/50" style={{ padding: '16px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', background: 'var(--color-surface-hover)' }}>
-              <button onClick={() => setImportedResult(null)} className="btn btn-primary" style={{ padding: '10px 24px', fontWeight: 600 }}>Đóng</button>
+              <button onClick={() => setImportedResult(null)} className="btn btn-primary" style={{ padding: '10px 24px', fontWeight: 600 }}>{tr("Đóng")}</button>
             </div>
           </div>
         </div>,

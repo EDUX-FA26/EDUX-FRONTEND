@@ -3,12 +3,8 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import SettingsToggle from "../common/SettingsToggle";
-import {
-  getUnreadNotifications,
-  getNotifications,
-  markAsRead,
-  markAllAsRead,
-} from "../../services/notification.service";
+import { getPlatformNotifications, markPlatformNotificationRead, markAllPlatformNotificationsRead } from "../../services/platformNotificationApi";
+import { useSocket } from "../../contexts/SocketContext";
 import { FiChevronDown, FiLogOut, FiMenu, FiSearch } from "react-icons/fi";
 import {
   LayoutDashboard,
@@ -29,6 +25,7 @@ const NAV_ITEMS = [
 export default function ManagerLayout({ children }) {
   const { user, logout } = useAuth();
   const { lang, t } = useLanguage();
+  const { socket } = useSocket() || {};
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -47,26 +44,42 @@ export default function ManagerLayout({ children }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [notificationError, setNotificationError] = useState(false);
+  const [notificationLoading, setNotificationLoading] = useState(false);
   const notifRef = useRef(null);
 
   const loadNotifications = async (unreadOnly = false) => {
+    if (!unreadOnly) setNotificationLoading(true);
     try {
-      const result = unreadOnly
-        ? await getUnreadNotifications({ page: 1, limit: 8 })
-        : await getNotifications({ page: 1, limit: 8 });
-      const items = result.data || [];
-      if (unreadOnly) setUnreadCount(result.unread_count ?? items.length);
-      else setNotifications(items);
-    } catch (_) {
-      /* Header notifications non-blocking */
-    }
+      const result = await getPlatformNotifications({ page: 1, limit: 8 });
+      setUnreadCount(result.unread_count ?? 0);
+      if (!unreadOnly) setNotifications(Array.isArray(result.data) ? result.data : []);
+      setNotificationError(false);
+    } catch (_) { setNotificationError(true); }
+    finally { if (!unreadOnly) setNotificationLoading(false); }
   };
 
   useEffect(() => {
-    loadNotifications(true);
-    const timer = window.setInterval(() => loadNotifications(true), 30000);
+    if (!user?.id) return undefined;
+    loadNotifications(!showNotifications);
+    const timer = window.setInterval(() => loadNotifications(!showNotifications), 30000);
     return () => window.clearInterval(timer);
-  }, [user?.id]);
+  }, [user?.id, showNotifications]);
+
+  useEffect(() => {
+    const refresh = () => loadNotifications(!showNotifications);
+    window.addEventListener("platform-notifications-updated", refresh);
+    return () => window.removeEventListener("platform-notifications-updated", refresh);
+  }, [showNotifications]);
+
+  useEffect(() => {
+    if (!socket) return undefined;
+    const onNotification = (item) => {
+      if (item.notification_scope === "platform" && item.school_id == null) loadNotifications(!showNotifications);
+    };
+    socket.on("new_notification", onNotification);
+    return () => socket.off("new_notification", onNotification);
+  }, [socket, showNotifications]);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
@@ -87,15 +100,11 @@ export default function ManagerLayout({ children }) {
   };
 
   const handleNotificationClick = async (notification) => {
-    if (!notification.is_read) {
-      await markAsRead(notification.id).catch(() => {});
-      setNotifications((items) =>
-        items.map((item) => (item.id === notification.id ? { ...item, is_read: true } : item))
-      );
-      setUnreadCount((count) => Math.max(0, count - 1));
-    }
-    setShowNotifications(false);
-    navigate("/manager/notifications");
+    try {
+      if (!notification.is_read) await markPlatformNotificationRead(notification.id);
+      setShowNotifications(false);
+      navigate("/manager/inbox");
+    } catch (_) { setNotificationError(true); }
   };
 
   const handleLogout = async () => {
@@ -290,7 +299,7 @@ export default function ManagerLayout({ children }) {
                         animation: "pulse-ring 1.5s ease-in-out infinite",
                       }}
                     />
-                    Cổng Quản lý Vận hành (Manager)
+                    {lang === "en" ? "Operations Manager Portal" : "Cổng Quản lý Vận hành (Manager)"}
                   </div>
                 </div>
 
@@ -307,24 +316,24 @@ export default function ManagerLayout({ children }) {
                     type="search"
                     value={headerSearch}
                     onChange={(e) => setHeaderSearch(e.target.value)}
-                    placeholder="Nhập để lọc trường học, hợp đồng, giao dịch..."
+                    placeholder={lang === "en" ? "Search schools, subscriptions, transactions..." : "Nhập để lọc trường học, hợp đồng, giao dịch..."}
                     maxLength={100}
                   />
-                  <button className="dashboard-header-search__submit" type="submit" aria-label="Tìm kiếm">
+                  <button className="dashboard-header-search__submit" type="submit" aria-label={lang === "en" ? "Search" : "Tìm kiếm"}>
                     <FiSearch aria-hidden="true" />
                   </button>
                 </form>
 
                 {/* Settings + Notifications + User Menu */}
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>
-                  <SettingsToggle />
+                  <SettingsToggle localized />
 
                   {/* Notification Bell Button */}
                   <div ref={notifRef} style={{ position: "relative" }}>
                     <button
                       type="button"
                       onClick={toggleNotifications}
-                      aria-label="Thông báo"
+                      aria-label={lang === "en" ? "Notifications" : "Thông báo"}
                       aria-expanded={showNotifications}
                       style={{
                         position: "relative",
@@ -399,9 +408,12 @@ export default function ManagerLayout({ children }) {
                             <button
                               type="button"
                               onClick={async () => {
-                                await markAllAsRead().catch(() => {});
-                                setNotifications((items) => items.map((item) => ({ ...item, is_read: true })));
-                                setUnreadCount(0);
+                                try {
+                                  await markAllPlatformNotificationsRead();
+                                  setNotifications((items) => items.map((item) => ({ ...item, is_read: true })));
+                                  setUnreadCount(0);
+                                  setNotificationError(false);
+                                } catch (_) { setNotificationError(true); }
                               }}
                               style={{
                                 border: 0,
@@ -418,7 +430,7 @@ export default function ManagerLayout({ children }) {
                               type="button"
                               onClick={() => {
                                 setShowNotifications(false);
-                                navigate("/manager/notifications");
+                                navigate("/manager/inbox");
                               }}
                               style={{
                                 border: 0,
@@ -434,7 +446,11 @@ export default function ManagerLayout({ children }) {
                         </div>
 
                         <div style={{ maxHeight: 360, overflowY: "auto" }}>
-                          {notifications.length === 0 ? (
+                          {notificationError ? (
+                            <p role="alert" style={{ padding: 22, textAlign: "center", color: "#b91c1c", margin: 0, fontSize: 12 }}>{lang === "en" ? "Unable to load or update notifications. Please try again." : "Không thể tải hoặc cập nhật thông báo. Vui lòng thử lại."}</p>
+                          ) : notificationLoading ? (
+                            <p style={{ padding: 22, textAlign: "center", margin: 0, fontSize: 12 }}>{lang === "en" ? "Loading..." : "Đang tải..."}</p>
+                          ) : notifications.length === 0 ? (
                             <p style={{ padding: 22, textAlign: "center", color: "var(--color-ink-muted)", margin: 0, fontSize: 12 }}>
                               {lang === "en" ? "No new notifications" : "Chưa có thông báo"}
                             </p>
@@ -463,7 +479,7 @@ export default function ManagerLayout({ children }) {
                                   {notification.message}
                                 </span>
                                 <small style={{ color: "var(--color-ink-soft)", fontSize: 10, marginTop: 4, display: "block" }}>
-                                  {new Date(notification.created_at).toLocaleString("vi-VN")}
+                                  {new Date(notification.created_at).toLocaleString(lang === "en" ? "en-US" : "vi-VN")}
                                 </small>
                               </button>
                             ))
@@ -536,7 +552,7 @@ export default function ManagerLayout({ children }) {
                             fontFamily: "var(--font-mono)",
                           }}
                         >
-                          Quản lý Vận hành
+                          {lang === "en" ? "Operations Manager" : "Quản lý Vận hành"}
                         </p>
                       </div>
 
@@ -600,7 +616,7 @@ export default function ManagerLayout({ children }) {
                           >
                             {lang === "vi" ? "Cài đặt giao diện" : "Display Settings"}
                           </p>
-                          <SettingsToggle compact />
+                          <SettingsToggle compact localized />
                         </div>
 
                         {/* Logout button */}
@@ -634,7 +650,7 @@ export default function ManagerLayout({ children }) {
                             }}
                           >
                             <FiLogOut aria-hidden="true" />
-                            Đăng xuất
+                            {lang === "en" ? "Sign out" : "Đăng xuất"}
                           </button>
                         </div>
                       </div>

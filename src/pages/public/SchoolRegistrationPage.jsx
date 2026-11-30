@@ -1,174 +1,212 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import {
-  createSchoolRegistration,
-  getPublicPlans,
-} from "../../services/publicRegistrationApi";
+import { ArrowLeft, ArrowRight, Building2, Check, CircleCheck, GraduationCap, Layers3, Mail, ShieldCheck, Users } from "lucide-react";
+import { useLanguage } from "../../contexts/LanguageContext";
+import SettingsToggle from "../../components/common/SettingsToggle";
+import { createSchoolRegistration, getPublicPlans } from "../../services/publicRegistrationApi";
+import "./SchoolRegistrationPage.css";
 
 const REGISTRATION_SESSION_KEY = "edux:pending-school-registration";
 
-function formatCurrency(value) {
-  return new Intl.NumberFormat("vi-VN", {
-    style: "currency",
-    currency: "VND",
-    maximumFractionDigits: 0,
+function formatCurrency(value, lang) {
+  return new Intl.NumberFormat(lang === "en" ? "en-US" : "vi-VN", {
+    style: "currency", currency: "VND", maximumFractionDigits: 0,
   }).format(Number(value || 0));
 }
 
-function getErrorMessage(error) {
+function errorKey(error, fallback = "errorDefault") {
   const code = error.response?.data?.message;
-  if (code === "EMAIL_ALREADY_HAS_ACCOUNT") {
-    return "Email này đã có tài khoản EDUX. Hãy đăng nhập để tiếp tục quản lý trường của bạn.";
-  }
-  if (code === "REGISTRATION_ALREADY_EXISTS") {
-    return "Email này đang có một yêu cầu đăng ký chưa hoàn tất. Hãy kiểm tra trạng thái yêu cầu hiện có.";
-  }
-  if (code === "PLAN_NOT_AVAILABLE") {
-    return "Gói dịch vụ vừa chọn không còn khả dụng. Vui lòng chọn gói khác.";
-  }
-  return code || "Không thể tạo yêu cầu đăng ký. Vui lòng thử lại.";
+  return ({
+    EMAIL_ALREADY_HAS_ACCOUNT: "errorAccount",
+    REGISTRATION_ALREADY_EXISTS: "errorExisting",
+    PLAN_NOT_AVAILABLE: "errorPlan",
+  })[code] || fallback;
 }
 
 export default function SchoolRegistrationPage() {
   const navigate = useNavigate();
+  const { lang, t } = useLanguage();
+  const copy = t.schoolRegistration;
   const [plans, setPlans] = useState([]);
   const [plansLoading, setPlansLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [form, setForm] = useState({
-    school_name: "",
-    admin_email: "",
-    plan_id: "",
-    billing_cycle: "monthly",
-    terms_accepted: false,
+    school_name: "", admin_email: "", plan_id: "", billing_cycle: "monthly", terms_accepted: false,
   });
 
   useEffect(() => {
-    // Tự động xóa session cũ khi quay lại trang đăng ký để người dùng luôn có form tạo trường mới
     sessionStorage.removeItem(REGISTRATION_SESSION_KEY);
-
     let active = true;
-
     const load = async () => {
       try {
-        const plansResult = await getPublicPlans();
+        const result = await getPublicPlans();
         if (!active) return;
-        const availablePlans = plansResult.data || [];
+        const availablePlans = result.data || [];
         setPlans(availablePlans);
-        setForm((current) => ({
-          ...current,
-          plan_id: current.plan_id || availablePlans[0]?.id || "",
-        }));
+        setForm((current) => ({ ...current, plan_id: current.plan_id || availablePlans[0]?.id || "" }));
       } catch (loadError) {
-        if (active) setError(getErrorMessage(loadError));
+        if (active) setError(errorKey(loadError, "errorLoad"));
       } finally {
         if (active) setPlansLoading(false);
       }
     };
-
     load();
     return () => { active = false; };
   }, []);
 
-  const selectedPlan = useMemo(
-    () => plans.find((plan) => plan.id === form.plan_id),
-    [plans, form.plan_id]
-  );
-  const price = selectedPlan
-    ? (form.billing_cycle === "yearly" ? selectedPlan.price_yearly : selectedPlan.price_monthly)
-    : 0;
-
+  const selectedPlan = useMemo(() => plans.find((plan) => plan.id === form.plan_id), [plans, form.plan_id]);
+  const price = selectedPlan ? (form.billing_cycle === "yearly" ? selectedPlan.price_yearly : selectedPlan.price_monthly) : 0;
   const update = (key, value) => {
     setError("");
     setForm((current) => ({ ...current, [key]: value }));
   };
-
   const submit = async (event) => {
     event.preventDefault();
     setError("");
     if (!form.terms_accepted) {
-      setError("Bạn cần đồng ý Điều khoản sử dụng trước khi gửi yêu cầu.");
+      setError("errorTerms");
       return;
     }
-
     setSubmitting(true);
     try {
       const result = await createSchoolRegistration(form);
       const created = result.data;
-      // This short-lived tracking capability is intentionally stored only for
-      // the current browser session. No password or account credential exists
-      // before payment has been confirmed.
-      sessionStorage.setItem(REGISTRATION_SESSION_KEY, JSON.stringify({
-        id: created.id,
-        trackingToken: created.tracking_token,
-      }));
-      navigate(`/register-school/payment/${created.id}`, { replace: true });
+      sessionStorage.setItem(REGISTRATION_SESSION_KEY, JSON.stringify({ id: created.id, trackingToken: created.tracking_token }));
+      navigate("/register-school/payment/" + created.id, { replace: true });
     } catch (submitError) {
-      setError(getErrorMessage(submitError));
+      setError(errorKey(submitError));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <main className="min-h-screen bg-slate-50 px-4 py-10 text-slate-900">
-      <section className="mx-auto max-w-5xl rounded-3xl border border-slate-200 bg-white p-6 shadow-sm md:p-10">
-        <div className="flex flex-col justify-between gap-5 border-b border-slate-100 pb-7 sm:flex-row sm:items-start">
-          <div>
-            <p className="text-sm font-bold uppercase tracking-wider text-orange-600">EDUX FOR SCHOOLS</p>
-            <h1 className="mt-2 text-3xl font-bold">Tạo hệ thống trường mới</h1>
-            <p className="mt-2 max-w-2xl leading-6 text-slate-600">Chọn gói phù hợp và gửi yêu cầu. Tài khoản School Admin chỉ được cấp sau khi thanh toán được xác nhận.</p>
+    <main className="school-reg">
+      <div className="school-reg__shell">
+        <header className="school-reg__header">
+          <Link to="/login" className="school-reg__brand" aria-label="EDUX">
+            <span className="school-reg__brand-mark">E</span>
+            <span className="school-reg__brand-name">EDUX<span className="school-reg__brand-dot">.</span></span>
+            <span className="school-reg__brand-divider" aria-hidden="true" />
+            <span className="school-reg__brand-label">{copy.badge}</span>
+          </Link>
+          <div className="school-reg__header-actions">
+            <SettingsToggle localized />
+            <Link to="/login" className="school-reg__login"><span className="school-reg__login-prompt">{copy.alreadyAccount}</span> {copy.navLogin} <ArrowRight size={15} aria-hidden="true" /></Link>
           </div>
-          <Link to="/login" className="whitespace-nowrap text-sm font-semibold text-orange-600 hover:text-orange-700">Đã có tài khoản? Đăng nhập</Link>
-        </div>
+        </header>
 
-        <form onSubmit={submit} className="mt-8 grid gap-8 lg:grid-cols-[1fr_1.25fr]">
-          <div className="space-y-5">
-            <h2 className="text-lg font-bold">1. Thông tin quản trị ban đầu</h2>
-            <label className="block text-sm font-medium">Tên trường
-              <input required maxLength="255" value={form.school_name} onChange={(event) => update("school_name", event.target.value)} placeholder="Ví dụ: Trường Đại học FPT" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" />
-            </label>
-            <label className="block text-sm font-medium">Email nhận tài khoản School Admin
-              <input required type="email" value={form.admin_email} onChange={(event) => update("admin_email", event.target.value)} placeholder="admin@school.edu.vn" className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100" />
-            </label>
-            <div className="rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-600">
-              Một email có thể đăng ký và quản lý nhiều trường học (đa trường). Nếu bạn đã có tài khoản EDUX từ trước, trường mới sẽ tự động được liên kết vào danh sách trường của bạn sau khi thanh toán thành công.
+        <div className="school-reg__layout">
+          <aside className="school-reg__intro">
+            <div className="school-reg__intro-main">
+              <div className="school-reg__eyebrow"><span className="school-reg__pulse" />{copy.eyebrow}</div>
+              <h1>{copy.title}<br /><span>{copy.titleAccent}</span></h1>
+              <p className="school-reg__intro-text">{copy.intro}</p>
+              <div className="school-reg__journey" aria-label={copy.secureTitle}>
+                {[copy.stepOne, copy.stepTwo, copy.stepThree].map((label, index) => (
+                  <div className="school-reg__journey-item" key={label}>
+                    <span className="school-reg__journey-number">{String(index + 1).padStart(2, "0")}</span><span>{label}</span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+            <div className="school-reg__intro-note">
+              <div className="school-reg__intro-note-icon"><GraduationCap size={20} aria-hidden="true" /></div>
+              <div><strong>{copy.heroNoteTitle}</strong><p>{copy.heroNote}</p></div>
+            </div>
+            <div className="school-reg__intro-art" aria-hidden="true"><div className="school-reg__intro-art-inner"><Layers3 size={64} strokeWidth={1} /></div></div>
+          </aside>
 
-          <div>
-            <div className="flex items-center justify-between"><h2 className="text-lg font-bold">2. Chọn gói dịch vụ</h2><span className="text-xs text-slate-500">Giá lấy trực tiếp từ hệ thống</span></div>
-            {plansLoading ? <p className="mt-5 text-sm text-slate-500">Đang tải các gói dịch vụ…</p> : plans.length === 0 ? <p className="mt-5 rounded-lg bg-amber-50 p-4 text-sm text-amber-800">Hiện chưa có gói dịch vụ công khai.</p> : <>
-              <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                {plans.map((plan) => {
-                  const chosen = form.plan_id === plan.id;
-                  return <button type="button" key={plan.id} onClick={() => update("plan_id", plan.id)} className={`rounded-xl border p-4 text-left transition ${chosen ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500" : "border-slate-200 hover:border-orange-300"}`}>
-                    <span className="font-bold">{plan.name}</span>
-                    <span className="mt-1 block text-sm text-slate-500">{plan.description}</span>
-                    <span className="mt-3 block font-semibold text-orange-700">Từ {formatCurrency(plan.price_monthly)} / tháng</span>
-                  </button>;
-                })}
-              </div>
-              <div className="mt-5 flex rounded-lg bg-slate-100 p-1 text-sm font-medium">
-                {[['monthly', 'Thanh toán tháng'], ['yearly', 'Thanh toán năm']].map(([value, label]) => <button key={value} type="button" onClick={() => update("billing_cycle", value)} className={`flex-1 rounded-md px-3 py-2 ${form.billing_cycle === value ? "bg-white text-orange-700 shadow-sm" : "text-slate-600"}`}>{label}</button>)}
-              </div>
-              <p className="mt-4 text-right text-lg font-bold">{formatCurrency(price)} <span className="text-sm font-normal text-slate-500">/ {form.billing_cycle === "yearly" ? "năm" : "tháng"}</span></p>
-            </>}
-          </div>
+          <section className="school-reg__card" aria-labelledby="registration-title">
+            <div className="school-reg__card-header">
+              <div className="school-reg__card-kicker"><span className="school-reg__kicker-line" />{copy.formEyebrow}</div>
+              <h2 id="registration-title">{copy.formTitle}</h2>
+              <p>{copy.formIntro}</p>
+            </div>
 
-          <label className="flex items-start gap-3 text-sm leading-5 lg:col-span-2">
-            <input required type="checkbox" checked={form.terms_accepted} onChange={(event) => update("terms_accepted", event.target.checked)} className="mt-1 h-4 w-4 accent-orange-500" />
-            <span>Tôi đã đọc và đồng ý với Điều khoản sử dụng cùng Chính sách xử lý dữ liệu của EDUX.</span>
-          </label>
-          {error && <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700 lg:col-span-2">{error}</p>}
-          <div className="flex items-center gap-4 lg:col-span-2">
-            <button disabled={plansLoading || plans.length === 0 || submitting} className="rounded-lg bg-orange-500 px-5 py-3 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60 hover:bg-orange-600">
-              {submitting ? "Đang tạo yêu cầu…" : "Tạo yêu cầu đăng ký"}
-            </button>
-            <span className="text-sm text-slate-500">Chưa thực hiện thanh toán ở bước này.</span>
-          </div>
-        </form>
-      </section>
+            <form onSubmit={submit}>
+              <div className="school-reg__form-grid">
+                <section className="school-reg__section" aria-labelledby="registration-info">
+                  <div className="school-reg__section-header">
+                    <span className="school-reg__section-icon"><Building2 size={19} aria-hidden="true" /></span>
+                    <div><h3 id="registration-info">{copy.infoTitle}</h3><p>{copy.infoDescription}</p></div>
+                  </div>
+                  <div className="school-reg__fields">
+                    <label className="school-reg__label" htmlFor="school-name">{copy.schoolName}<span aria-hidden="true"> *</span></label>
+                    <div className="school-reg__input-wrap"><Building2 size={17} aria-hidden="true" /><input id="school-name" required maxLength="255" autoComplete="organization" value={form.school_name} onChange={(event) => update("school_name", event.target.value)} placeholder={copy.schoolPlaceholder} /></div>
+                    <label className="school-reg__label" htmlFor="admin-email">{copy.email}<span aria-hidden="true"> *</span></label>
+                    <div className="school-reg__input-wrap"><Mail size={17} aria-hidden="true" /><input id="admin-email" required type="email" autoComplete="email" aria-describedby="email-help" value={form.admin_email} onChange={(event) => update("admin_email", event.target.value)} placeholder={copy.emailPlaceholder} /></div>
+                    <p id="email-help" className="school-reg__field-help">{copy.emailHelp}</p>
+                  </div>
+                  <div className="school-reg__next">
+                    <span className="school-reg__next-icon"><ShieldCheck size={18} aria-hidden="true" /></span>
+                    <div><strong>{copy.secureTitle}</strong><p>{copy.secureBody}</p></div>
+                  </div>
+                </section>
+
+                <section className="school-reg__section school-reg__plans" aria-labelledby="registration-plans">
+                  <div className="school-reg__section-header">
+                    <span className="school-reg__section-icon"><Layers3 size={19} aria-hidden="true" /></span>
+                    <div><h3 id="registration-plans">{copy.plansTitle}</h3><p>{copy.plansDescription}</p></div>
+                  </div>
+                  {plansLoading ? <p className="school-reg__state" role="status">{copy.plansLoading}</p> : plans.length === 0 ? <p className="school-reg__state">{copy.plansEmpty}</p> : <>
+                    <fieldset className="school-reg__cycles" aria-label={copy.summaryCycle}>
+                      {[["monthly", copy.monthly], ["yearly", copy.yearly]].map(([value, label]) => (
+                        <label className={form.billing_cycle === value ? "is-selected" : ""} key={value}>
+                          <input type="radio" name="billing_cycle" value={value} checked={form.billing_cycle === value} onChange={() => update("billing_cycle", value)} />{label}
+                        </label>
+                      ))}
+                    </fieldset>
+                    <fieldset className="school-reg__plan-grid" aria-label={copy.plansTitle}>
+                      {plans.map((plan) => {
+                        const chosen = form.plan_id === plan.id;
+                        const features = Array.isArray(plan.features) ? plan.features : [];
+                        const planPrice = form.billing_cycle === "yearly" ? plan.price_yearly : plan.price_monthly;
+                        return (
+                          <label key={plan.id} className={"school-reg__plan" + (chosen ? " is-selected" : "")}>
+                            <input type="radio" name="plan_id" value={plan.id} checked={chosen} onChange={() => update("plan_id", plan.id)} />
+                            <div className="school-reg__plan-top">
+                              <span className="school-reg__plan-icon"><GraduationCap size={18} aria-hidden="true" /></span>
+                              <span className="school-reg__plan-check" aria-hidden="true">{chosen && <Check size={13} strokeWidth={3} />}</span>
+                            </div>
+                            <strong className="school-reg__plan-name">{plan.name}</strong>
+                            {plan.description && <span className="school-reg__plan-description">{plan.description}</span>}
+                            {plan.student_limit != null && <span className="school-reg__capacity"><Users size={14} aria-hidden="true" />{copy.upTo} {Number(plan.student_limit).toLocaleString(lang === "en" ? "en-US" : "vi-VN")} {copy.students}</span>}
+                            {features.length > 0 && <ul className="school-reg__features">
+                              {features.slice(0, 4).map((feature, index) => <li key={index}><Check size={13} aria-hidden="true" /><span>{t.superadmin?.plans?.features?.[String(feature)] || String(feature)}</span></li>)}
+                              {features.length > 4 && <li>+{features.length - 4} {copy.moreFeatures}</li>}
+                            </ul>}
+                            <span className="school-reg__plan-price"><strong>{formatCurrency(planPrice, lang)}</strong><span>{form.billing_cycle === "yearly" ? copy.perYear : copy.perMonth}</span></span>
+                          </label>
+                        );
+                      })}
+                    </fieldset>
+                  </>}
+                </section>
+              </div>
+
+              <div className="school-reg__footer">
+                <div className="school-reg__summary">
+                  <div className="school-reg__summary-icon"><CircleCheck size={20} aria-hidden="true" /></div>
+                  <div className="school-reg__summary-info">
+                    <span className="school-reg__summary-title">{copy.summaryTitle}</span>
+                    <span className="school-reg__summary-detail">{selectedPlan?.name || copy.noPlan}{selectedPlan ? " · " + (form.billing_cycle === "yearly" ? copy.yearly : copy.monthly) : ""}</span>
+                  </div>
+                  <div className="school-reg__summary-total"><span>{copy.total}</span><strong>{selectedPlan ? formatCurrency(price, lang) : "—"}</strong></div>
+                </div>
+                <label className="school-reg__terms"><input required type="checkbox" checked={form.terms_accepted} onChange={(event) => update("terms_accepted", event.target.checked)} /><span>{copy.terms}</span></label>
+                {error && <p className="school-reg__error" role="alert">{copy[error]}</p>}
+                <div className="school-reg__submit-row">
+                  <button type="submit" disabled={plansLoading || plans.length === 0 || submitting} className="school-reg__submit">{submitting ? copy.submitting : copy.submit}<ArrowRight size={17} aria-hidden="true" /></button>
+                  <p>{copy.paymentNote}</p>
+                </div>
+              </div>
+            </form>
+          </section>
+        </div>
+        <footer className="school-reg__bottom"><Link to="/login"><ArrowLeft size={14} aria-hidden="true" />{copy.navLogin}</Link><span>© {new Date().getFullYear()} EDUX</span></footer>
+      </div>
     </main>
   );
 }
