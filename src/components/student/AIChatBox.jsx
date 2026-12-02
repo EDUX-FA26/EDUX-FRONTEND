@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Bot, MessageCircle, Send, X } from 'lucide-react';
+import { Bot, ChevronLeft, ChevronRight, MessageCircle, Send, X } from 'lucide-react';
 import { askAiChat } from '../../services/aiChat.service';
 import { useSchool } from '../../contexts/SchoolContext';
 
@@ -15,6 +15,8 @@ export default function AIChatBox() {
   const aiName = `${schoolName} AI`;
 
   const [open, setOpen] = useState(false);
+  const [dockExpanded, setDockExpanded] = useState(false);
+  const [tabHovered, setTabHovered] = useState(false);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([
@@ -85,8 +87,19 @@ export default function AIChatBox() {
     }
   };
 
+  const isCollapsedDock = !open && !dockExpanded;
+
   return (
-    <div style={{ position: 'fixed', right: 24, bottom: 24, zIndex: 120, fontFamily: 'var(--font-sans)' }}>
+    <div
+      style={{
+        position: 'fixed',
+        right: isCollapsedDock ? 0 : 24,
+        bottom: isCollapsedDock ? 28 : 24,
+        zIndex: 120,
+        fontFamily: 'var(--font-sans)',
+        transition: 'all 0.22s cubic-bezier(0.16, 1, 0.3, 1)',
+      }}
+    >
       {open && (
         <section aria-label={`${aiName} Assistant`} style={{ width: 360, maxWidth: 'calc(100vw - 32px)', height: 480, marginBottom: 12, display: 'flex', flexDirection: 'column', overflow: 'hidden', background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 18, boxShadow: '0 16px 44px rgba(30, 20, 10, .18)' }}>
           <header style={{ padding: '14px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'white', background: 'var(--color-primary)' }}>
@@ -133,7 +146,84 @@ export default function AIChatBox() {
           </form>
         </section>
       )}
-      <button type="button" onClick={() => setOpen((value) => !value)} aria-label="Mở EDUX AI" style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8, padding: '12px 16px', border: 0, borderRadius: 999, color: 'white', background: 'var(--color-primary)', boxShadow: '0 8px 22px rgba(245, 105, 27, .32)', cursor: 'pointer', fontWeight: 700 }}><MessageCircle size={19} /> AI hỗ trợ</button>
+      {isCollapsedDock ? (
+        <button
+          type="button"
+          onClick={() => {
+            setTabHovered(false);
+            setDockExpanded(true);
+          }}
+          onMouseEnter={() => setTabHovered(true)}
+          onMouseLeave={() => setTabHovered(false)}
+          aria-label="Mở trợ lý AI"
+          title="Mở trợ lý AI"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 4,
+            padding: '10px 8px 10px 10px',
+            border: 0,
+            borderRadius: '999px 0 0 999px',
+            color: 'white',
+            background: 'var(--color-primary)',
+            boxShadow: '-4px 6px 16px rgba(245, 105, 27, 0.28)',
+            cursor: 'pointer',
+            transform: tabHovered ? 'translateX(-2px)' : 'translateX(0)',
+            transition: 'all 0.2s ease',
+          }}
+        >
+          <ChevronLeft size={18} />
+          <Bot size={16} />
+        </button>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8 }}>
+          <button
+            type="button"
+            onClick={() => setOpen((value) => !value)}
+            aria-label="Mở EDUX AI"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '12px 16px',
+              border: 0,
+              borderRadius: 999,
+              color: 'white',
+              background: 'var(--color-primary)',
+              boxShadow: '0 8px 22px rgba(245, 105, 27, .32)',
+              cursor: 'pointer',
+              fontWeight: 700,
+            }}
+          >
+            <MessageCircle size={19} /> AI hỗ trợ
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setOpen(false);
+              setDockExpanded(false);
+            }}
+            aria-label="Thu gọn nút AI"
+            title="Thu gọn vào mép màn hình"
+            style={{
+              width: 34,
+              height: 34,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: 999,
+              border: '1px solid var(--color-border)',
+              background: 'var(--color-surface)',
+              color: 'var(--color-ink)',
+              boxShadow: '0 6px 16px rgba(30, 20, 10, 0.12)',
+              cursor: 'pointer',
+              flexShrink: 0,
+            }}
+          >
+            <ChevronRight size={16} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

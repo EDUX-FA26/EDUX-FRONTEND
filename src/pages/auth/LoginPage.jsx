@@ -154,7 +154,6 @@ export default function LoginPage() {
                   fontSize: '0.6875rem', fontWeight: 800,
                   color: 'var(--color-primary-dark)', letterSpacing: '0.08em', textTransform: 'uppercase',
                 }}>
-                  FPT UNIVERSITY
                 </div>
               </div>
             </div>
@@ -207,7 +206,7 @@ export default function LoginPage() {
               <p style={{
                 color: 'var(--color-ink-muted)', fontSize: '0.75rem', fontWeight: 500, margin: 0,
               }}>
-                Hệ thống thông tin học tập thông minh FPT Edu
+                Hệ thống thông tin học tập thông minh EduTrack
               </p>
             </div>
 
@@ -268,7 +267,7 @@ export default function LoginPage() {
           flex: 1, padding: '48px 52px',
           display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
           background: 'var(--color-surface)', transition: 'background 0.3s',
-        }}>
+        }}>     
           <div style={{ maxWidth: '420px', width: '100%', margin: '0 auto' }}>
 
             {/* Form Header */}
