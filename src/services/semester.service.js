@@ -1,5 +1,10 @@
 import api from '../config/axios.config';
 
+export const getSemesterCalendar = async () => {
+  const response = await api.get('/semesters/current', { schoolScoped: true });
+  return response.data.data;
+};
+
 export const getSemesters = async (params = {}) => {
   const response = await api.get('/semesters', {
     params,

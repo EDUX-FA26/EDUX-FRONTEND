@@ -85,6 +85,36 @@ function ChartScale({ label, max, format }) {
   );
 }
 
+function SemesterColumns({ terms, metric, max, format, unit }) {
+  const step = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(max, 1) / 4)));
+  const ceiling = Math.max(4, Math.ceil(max / (4 * step)) * 4 * step);
+  return (
+    <div className="school-chart__plot" role="region" aria-label={unit} tabIndex={0}>
+      <div className="school-chart__plot-inner" style={{ minWidth: terms.length * 68 + 48 }}>
+        <ol className="school-chart__y-axis" aria-hidden="true">
+          {[ceiling, ceiling / 2, 0].map(tick => <li key={tick}>{format(tick)}</li>)}
+        </ol>
+        <ul className="school-chart__columns" style={{ '--term-columns': terms.length }}>
+          {terms.map(term => {
+            const value = count(term[metric.key]);
+            const label = term.semester_code || term.semester_name;
+            return (
+              <li key={label} title={term.semester_name || label}>
+                <div className="school-chart__column-area">
+                  <div data-tone={metric.tone} className="school-chart__column" style={{ height: `${share(value, ceiling) * 100}%` }}>
+                    <strong>{format(value)}</strong>
+                  </div>
+                </div>
+                <span className="school-chart__term-code">{label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 function EmptyChart({ children, loading }) {
   return <p className="school-chart__empty" role={loading ? 'status' : undefined}>{children}</p>;
 }
@@ -103,7 +133,8 @@ export default function SchoolDashboardCharts({ reports, loading, members }) {
   const format = (value) => number.format(value);
   const loadingText = copy('Đang tải số liệu…', 'Loading data…');
 
-  const semesters = reports?.classesBySemester ?? [];
+  const semesters = [...(reports?.classesBySemester ?? [])].sort((a, b) =>
+    (Date.parse(a.semester_start_date) || 0) - (Date.parse(b.semester_start_date) || 0));
   const metric = semesterMetrics.find(({ key }) => key === semesterKey);
   const unit = copy(...metric.label);
   const semesterMax = Math.max(0, ...semesters.map((term) => count(term[semesterKey])));
@@ -154,14 +185,7 @@ export default function SchoolDashboardCharts({ reports, loading, members }) {
             <EmptyChart loading={loading}>{loading ? loadingText : copy('Chưa có số liệu theo học kỳ.', 'No semester data yet.')}</EmptyChart>
           ) : (
             <>
-              <ChartScale label={copy('Số lượng', 'Count') + ' · ' + unit} max={semesterMax} format={format} />
-              <ul className="school-chart__series" aria-label={unit}>
-                {semesters.map((term) => (
-                  <BarRow key={term.semester_code} label={term.semester_name || term.semester_code}
-                    code={term.semester_name ? term.semester_code : undefined} value={count(term[semesterKey])}
-                    max={semesterMax} tone={metric.tone} format={format} />
-                ))}
-              </ul>
+              <SemesterColumns terms={semesters} metric={metric} max={semesterMax} format={format} unit={unit} />
               <dl className="school-chart__summary">
                 <div><dt>{copy('Học kỳ hiển thị', 'Semesters shown')}</dt><dd>{format(semesters.length)}</dd></div>
                 <div><dt>{copy('Cao nhất', 'Highest')}</dt><dd>{format(semesterMax)}</dd></div>
@@ -179,20 +203,21 @@ export default function SchoolDashboardCharts({ reports, loading, members }) {
           ) : (
             <>
               <div className="school-chart__composition">
-                <div className="school-chart__ring" aria-hidden="true" style={{ backgroundImage: 'conic-gradient(' + slices.join(', ') + ')' }} />
-                <div>
-                  <strong className="school-chart__total">{format(memberTotal)}</strong>
-                  <p className="school-chart__caption">{copy('Tổng thành viên', 'Total members')}</p>
+                <div className="school-chart__ring" style={{ backgroundImage: 'conic-gradient(' + slices.join(', ') + ')' }}>
+                  <div className="school-chart__ring-center">
+                    <strong className="school-chart__total">{format(memberTotal)}</strong>
+                    <p className="school-chart__caption">{copy('Thành viên', 'Members')}</p>
+                  </div>
                 </div>
+                <ul className="school-chart__legend">
+                  {roles.map(role => (
+                    <li key={role.key} className="school-chart__line">
+                      <span className="school-chart__legend-key"><i data-tone={role.tone} aria-hidden="true" />{role.label}</span>
+                      <span className="school-chart__value"><strong>{format(role.value)}</strong><small>{percentage.format(share(role.value, memberTotal))}</small></span>
+                    </li>
+                  ))}
+                </ul>
               </div>
-              <ul className="school-chart__legend">
-                {roles.map((role) => (
-                  <li key={role.key} className="school-chart__line">
-                    <span className="school-chart__legend-key"><i data-tone={role.tone} aria-hidden="true" />{role.label}</span>
-                    <span className="school-chart__value"><strong>{format(role.value)}</strong><small>{percentage.format(share(role.value, memberTotal))}</small></span>
-                  </li>
-                ))}
-              </ul>
               {members.active != null && (
                 <div className="school-chart__inset">
                   <div className="school-chart__line">

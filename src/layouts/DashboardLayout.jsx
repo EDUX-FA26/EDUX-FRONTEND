@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useSchool } from '../contexts/SchoolContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ROLES } from '../config/constants';
-import { getSemesters } from '../services/semester.service';
+import { getSemesterCalendar } from '../services/semester.service';
 import SettingsToggle from '../components/common/SettingsToggle';
 import '../pages/admin/SchoolAdminResponsive.css';
 import PlatformAdminMenuItem from
@@ -137,7 +137,8 @@ export default function DashboardLayout() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [headerSearch, setHeaderSearch] = useState('');
-  const [currentSemesterLabel, setCurrentSemesterLabel] = useState('');
+  const [semesterCalendar, setSemesterCalendar] = useState(null);
+  const activeSchoolId = currentSchool?.schoolId ?? currentSchool?.id;
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -145,63 +146,35 @@ export default function DashboardLayout() {
 
   useEffect(() => {
     let cancelled = false;
-
-    // Clear semester information when
-    // the school or membership changes.
-    setCurrentSemesterLabel("");
-
-    if (
-      !user ||
-      schoolStatus !== "ready" ||
-      !currentSchool
-    ) {
-      return;
-    }
-
-    const fetchCurrentSemester = async () => {
+    let request = 0;
+    if (!user?.id || schoolStatus !== 'ready' || !activeSchoolId) return;
+    const fetchCalendar = async () => {
+      const version = ++request;
       try {
-        const res = await getSemesters({
-          is_current: "true",
-          limit: 1,
-        });
-
-        if (cancelled) return;
-
-        const current = res?.data?.[0];
-
-        setCurrentSemesterLabel(
-          current
-            ? `${current.name} (${current.code})`
-            : ""
-        );
+        const calendar = await getSemesterCalendar();
+        if (!cancelled && version === request) setSemesterCalendar({ schoolId: activeSchoolId, ...calendar });
       } catch {
-        if (!cancelled) {
-          setCurrentSemesterLabel("");
-        }
+        if (!cancelled && version === request) setSemesterCalendar({ schoolId: activeSchoolId, failed: true });
       }
     };
-
-    fetchCurrentSemester();
-
-    window.addEventListener(
-      "edux:semester-updated",
-      fetchCurrentSemester
-    );
-
+    fetchCalendar();
+    const interval = window.setInterval(fetchCalendar, 60_000);
+    window.addEventListener('focus', fetchCalendar);
+    window.addEventListener('edux:semester-updated', fetchCalendar);
     return () => {
       cancelled = true;
-
-      window.removeEventListener(
-        "edux:semester-updated",
-        fetchCurrentSemester
-      );
+      window.clearInterval(interval);
+      window.removeEventListener('focus', fetchCalendar);
+      window.removeEventListener('edux:semester-updated', fetchCalendar);
     };
-  }, [
-    user?.id,
-    schoolStatus,
-    currentSchool?.id,
-    currentSchool?.schoolId,
-  ]);
+  }, [user?.id, schoolStatus, activeSchoolId]);
+
+  const visibleCalendar = schoolStatus === 'ready' && semesterCalendar?.schoolId === activeSchoolId ? semesterCalendar : null;
+  const headerTerm = visibleCalendar?.current || visibleCalendar?.upcoming;
+  let semesterLabel = lang === 'en' ? 'Loading semester…' : 'Đang tải học kỳ…';
+  if (visibleCalendar?.failed) semesterLabel = lang === 'en' ? 'Semester unavailable' : 'Chưa tải được học kỳ';
+  else if (headerTerm) semesterLabel = visibleCalendar.current ? headerTerm.code : (lang === 'en' ? `Upcoming ${headerTerm.code}` : `Sắp tới ${headerTerm.code}`);
+  else if (visibleCalendar) semesterLabel = lang === 'en' ? 'No current semester' : 'Chưa có học kỳ hiện tại';
 
 
   const navItems = NAV_BY_ROLE[effectiveRole] || [];
@@ -471,7 +444,8 @@ export default function DashboardLayout() {
 
                   {/* Semester badge */}
                   <div
-                    className="hidden sm:flex"
+                    aria-live="polite"
+                    title={headerTerm?.name ? `${semesterLabel} · ${headerTerm.name}` : semesterLabel}
                     style={{
                       display: 'flex',
                       alignItems: 'center',
@@ -484,7 +458,8 @@ export default function DashboardLayout() {
                       fontSize: '0.6875rem',
                       fontWeight: 700,
                       whiteSpace: 'nowrap',
-                      flexShrink: 0,
+                      minWidth: 0,
+                      maxWidth: 'min(10rem, 26vw)',
                     }}
                   >
                     <span
@@ -494,10 +469,10 @@ export default function DashboardLayout() {
                         borderRadius: '50%',
                         background: 'var(--color-primary)',
                         display: 'inline-block',
-                        animation: 'pulse-ring 1.5s ease-in-out infinite',
+                        flexShrink: 0,
                       }}
                     />
-                    {currentSemesterLabel || (schoolStatus === 'ready' ? 'Chưa có học kỳ hiện tại' : 'Đang tải học kỳ...')}
+                    <span className="truncate">{semesterLabel}</span>
                   </div>
                 </div>
 
@@ -962,7 +937,7 @@ export default function DashboardLayout() {
                 }
           }
         >
-          <Outlet />
+          <Outlet key={activeSchoolId} />
         </main>
 
         {/* Footer: ẩn ở trang flashcard, grading, student assignment, focus room, classes, lecturer assignment detail, study-plan, admin dashboard, admin users, admin classes, admin notifications, admin logs, admin semesters, admin subjects, lecturer dashboard và student streak */}

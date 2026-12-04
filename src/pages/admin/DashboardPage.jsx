@@ -39,6 +39,9 @@ export default function AdminDashboardPage() {
   const isEn = lang === 'en';
   const numberFormat = useMemo(() => new Intl.NumberFormat(isEn ? 'en-US' : 'vi-VN'), [isEn]);
   const schoolId = currentSchool?.schoolId ?? currentSchool?.id ?? null;
+  const activeSchool = schoolStatus === 'ready' ? currentSchool : null;
+  const schoolName = activeSchool?.schoolName?.trim() || activeSchool?.name?.trim();
+  const schoolCode = activeSchool?.schoolCode?.trim() || activeSchool?.code?.trim();
 
   const [data, setData] = useState(null);
   const [reportsData, setReportsData] = useState(null);
@@ -214,15 +217,15 @@ export default function AdminDashboardPage() {
       {/* 1. HERO EXECUTIVE HEADER */}
       {/* ======================================================== */}
       <div className="bg-gradient-to-r from-[#FFEDD5] via-[#FED7AA]/90 to-[#FDBA74]/85 border border-orange-300/80 rounded-2xl px-6 py-5 shadow-xs mb-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <span className="inline-flex items-center gap-1.5 bg-white text-[#EA580C] border border-orange-200 text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
-              <School className="h-3.5 w-3.5 text-[#EA580C]" />
-              {currentSchool?.name || (isEn ? 'Institution Console' : 'Cơ sở Đào tạo EDUX')}
+            <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 bg-white text-[#EA580C] border border-orange-200 text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
+              <School className="h-3.5 w-3.5 shrink-0 text-[#EA580C]" aria-hidden="true" />
+              <span className="min-w-0 [overflow-wrap:anywhere]">{schoolName || schoolCode || sa?.badge}</span>
             </span>
-            {currentSchool?.code && (
+            {schoolName && schoolCode && schoolName !== schoolCode && (
               <span className="rounded-full bg-white text-[#EA580C] border border-orange-200 px-2.5 py-0.5 text-[11px] font-mono font-bold shadow-2xs">
-                {currentSchool.code}
+                {schoolCode}
               </span>
             )}
             <span className="inline-flex items-center gap-1.5 bg-white/95 text-emerald-700 border border-emerald-200 text-xs font-semibold px-3 py-1 rounded-full shadow-2xs">
@@ -235,8 +238,12 @@ export default function AdminDashboardPage() {
             {sa?.title || (isEn ? 'School Administrator Dashboard' : 'Bảng Điều Khiển Quản Trị')}
           </h1>
 
-          <p className="text-sm text-slate-700 font-medium mt-1 m-0 max-w-2xl leading-relaxed">
-            {sa?.welcome || (isEn ? 'Welcome' : 'Xin chào')}, <strong className="font-semibold text-slate-900">{user?.full_name || user?.email}</strong>. {sa?.welcomeSub || (isEn ? 'Supervise academic performance, enrollment scales, and curriculum operations across the campus.' : 'Giám sát hoạt động và điều hành toàn bộ hệ thống trường học.')}
+          <p className="text-sm text-slate-700 font-medium mt-1 m-0 max-w-2xl leading-relaxed [overflow-wrap:anywhere]">
+            {schoolName || schoolCode ? (
+              <>{sa?.welcomeSchoolAdmin} <strong className="font-semibold text-slate-900">{schoolName || schoolCode}</strong>.</>
+            ) : (
+              <>{sa?.welcome}, <strong className="font-semibold text-slate-900">{user?.full_name || user?.email}</strong>.</>
+            )}
           </p>
         </div>
 

@@ -12,6 +12,20 @@ import {
 } from '../../services/admin.service';
 import EduxAlert from '../../components/common/EduxAlert';
 
+function writeErrorMessage(error, fallback, tr) {
+  const data = error.response?.data;
+  if (data?.code === 'SCHOOL_WRITE_BUSY') return tr('Trường đang xử lý một thay đổi khác. Vui lòng thử lại sau ít giây.');
+  if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+    return tr('Máy chủ phản hồi quá lâu. Hãy làm mới danh sách để kiểm tra kết quả trước khi thử lại.');
+  }
+  if (data?.errors?.length) {
+    const fields = { full_name: 'Họ và tên *', email: 'Email đăng nhập *', password: 'Mật khẩu khởi tạo *',
+      role: 'Vai trò hệ thống *', student_code: 'Mã số sinh viên (MSSV)', department_id: 'Khoa / Bộ môn' };
+    return data.errors.map(({ field, message }) => [tr(fields[field] || field), tr(message)].filter(Boolean).join(' · ')).join('\n');
+  }
+  return data?.message ? tr(data.message) : fallback;
+}
+
 function UserRow({ user: u, onEdit, onToggleStatus }) {
   const { lang, t } = useLanguage();
   const tr = (text) => lang === 'en' ? (t.schoolAdmin.usersText[text] || text) : text;
@@ -111,6 +125,7 @@ export default function UserManagementPage() {
     department_id: '',
   });
   const [createLoading, setCreateLoading] = useState(false);
+  const [createError, setCreateError] = useState(null);
 
   // Modal Edit state (SRS 3.7.6)
   const [editingUser, setEditingUser] = useState(null);
@@ -126,6 +141,7 @@ export default function UserManagementPage() {
   // Import state (SRS 3.7.5)
   const fileInputRef = useRef(null);
   const [importing, setImporting] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState(null);
   const [importedResult, setImportedResult] = useState(null);
 
   const fetchUsers = () => {
@@ -174,6 +190,9 @@ export default function UserManagementPage() {
   // Create User Handler (SRS 3.7.5 / UC 86)
   const handleCreateUser = async (e) => {
     e.preventDefault();
+    if (createLoading || importing) return;
+    setCreateError(null);
+    setAlertState(null);
     setCreateLoading(true);
     try {
       const payload = {
@@ -184,21 +203,19 @@ export default function UserManagementPage() {
         student_code: createFormData.role === 'student' && createFormData.student_code ? createFormData.student_code.trim() : undefined,
         department_id: createFormData.role !== 'admin' && createFormData.department_id ? createFormData.department_id : null,
       };
-      await createUser(payload);
+      const { data } = await createUser(payload);
+      if (data?.id) setUsers(current => [data, ...current.filter(user => user.id !== data.id)]);
       setAlertState({
         type: 'success',
         title: tr("Thành công!"),
-        message: tr("Tạo tài khoản người dùng mới thành công!"),
+        message: tr(data?.linked_existing_user ? 'Đã thêm tài khoản có sẵn vào trường.' : 'Tạo tài khoản người dùng mới thành công!'),
       });
       setShowCreateModal(false);
       setCreateFormData({ email: '', full_name: '', password: '', role: 'student', student_code: '', department_id: '' });
+      setCurrentPage(1);
       fetchUsers();
     } catch (err) {
-      setAlertState({
-        type: 'error',
-        title: tr("Đã xảy ra lỗi!"),
-        message: err.response?.data?.message || tr("Lỗi khi tạo người dùng"),
-      });
+      setCreateError(writeErrorMessage(err, tr('Lỗi khi tạo người dùng'), tr));
     } finally {
       setCreateLoading(false);
     }
@@ -254,27 +271,35 @@ export default function UserManagementPage() {
   // Import User List via Excel / CSV (SRS 3.7.5)
   const handleImportExcel = async (e) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (!file || importing || createLoading) return;
 
+    setAlertState(null);
+    setImportedResult(null);
+    setUploadPercent(null);
     setImporting(true);
     try {
-      const res = await importUsers(file);
-      setImportedResult(res.data);
+      const { data } = await importUsers(file, ({ progress }) => {
+        if (typeof progress === 'number') setUploadPercent(Math.round(progress * 100));
+      });
+      setImportedResult(data);
+      setCurrentPage(1);
       setAlertState({
-        type: 'success',
-        title: tr("Thành công!"),
-        message: (lang === 'en' ? `Excel data imported successfully!` : `Import thành công dữ liệu từ file Excel!`),
+        type: data.skippedUsers ? 'warning' : 'success',
+        title: tr(data.importedUsers ? 'Đã xử lý file import' : 'Không có thành viên nào được thêm'),
+        message: lang === 'en'
+          ? `Added ${data.importedUsers} · Skipped ${data.skippedUsers}`
+          : `Đã thêm ${data.importedUsers} · Bỏ qua ${data.skippedUsers}`,
       });
       fetchUsers();
     } catch (err) {
       setAlertState({
         type: 'error',
-        title: tr("Đã xảy ra lỗi!"),
-        message: err.response?.data?.message || tr("Lỗi khi import file Excel!"),
+        title: tr('Không thể nhập file'),
+        message: writeErrorMessage(err, tr('Lỗi khi import file Excel!'), tr),
       });
     } finally {
       setImporting(false);
-      e.target.value = null; // reset input
     }
   };
 
@@ -339,7 +364,7 @@ export default function UserManagementPage() {
 
           <input
             type="file"
-            accept=".xlsx, .xls, .csv"
+            accept=".xlsx,.csv"
             style={{ display: 'none' }}
             ref={fileInputRef}
             onChange={handleImportExcel}
@@ -347,17 +372,18 @@ export default function UserManagementPage() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={importing}
+            disabled={importing || createLoading}
             className="h-9.5 px-3.5 rounded-xl bg-white hover:bg-orange-50 border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs shrink-0 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>upload_file</span>
-            <span>{importing ? (lang === "en" ? "Processing..." : tr("Đang xử lý...")) : (uLang?.btnImport || "Import Excel")}</span>
+            <span>{uLang?.btnImport || 'Import Excel'}</span>
           </button>
 
           <button
             type="button"
-            onClick={() => setShowCreateModal(true)}
-            className="h-9.5 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs shrink-0 transition inline-flex items-center gap-1.5 cursor-pointer"
+            onClick={() => { setCreateError(null); setShowCreateModal(true); }}
+            disabled={importing}
+            className="h-9.5 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-xs shrink-0 transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>person_add</span>
             <span>{uLang?.btnCreate || tr("Thêm Người Dùng")}</span>
@@ -373,6 +399,20 @@ export default function UserManagementPage() {
           </button>
         </div>
       </div>
+
+      {importing && (
+        <div role="status" className="mb-3 flex shrink-0 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-ink)]">
+          <span aria-hidden="true" className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent" />
+          {uploadPercent === 100 ? tr('Đang xử lý dữ liệu người dùng…') :
+            `${tr('Đang tải file lên…')}${uploadPercent == null ? '' : ` ${uploadPercent}%`}`}
+        </div>
+      )}
+
+      {alertState && !importedResult && (
+        <div className="shrink-0 mb-3">
+          <EduxAlert {...alertState} onClose={() => setAlertState(null)} className="whitespace-pre-line break-words" />
+        </div>
+      )}
 
       {/* Student Subscription Quota Bar */}
       {quota && quota.student_limit !== null && quota.student_limit !== undefined && (
@@ -432,18 +472,6 @@ export default function UserManagementPage() {
           >
             <span>{quota.is_limit_reached || quota.is_expired ? tr("Nâng cấp gói ngay") : tr("Xem gói & nâng cấp")}</span>
           </Link>
-        </div>
-      )}
-
-      {/* Alert Notification */}
-      {alertState && (
-        <div className="shrink-0 mb-3">
-          <EduxAlert
-            type={alertState.type}
-            title={alertState.title}
-            message={alertState.message}
-            onClose={() => setAlertState(null)}
-          />
         </div>
       )}
 
@@ -613,7 +641,7 @@ export default function UserManagementPage() {
         <div
           className="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
           style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onClick={(e) => { if (e.target === e.currentTarget) setShowCreateModal(false); }}
+          onClick={(e) => { if (!createLoading && e.target === e.currentTarget) setShowCreateModal(false); }}
         >
           <div
             className="w-full max-w-lg max-h-[88vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-fade-in border border-slate-200"
@@ -626,11 +654,17 @@ export default function UserManagementPage() {
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
+                disabled={createLoading}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>close</span>
               </button>
             </div>
+
+            {createError && (
+              <EduxAlert type="error" title={tr('Lỗi khi tạo người dùng')} message={createError}
+                className="mx-4 mt-3 shrink-0 whitespace-pre-line break-words" />
+            )}
 
             {/* Form */}
             <form onSubmit={handleCreateUser} className="flex-1 min-h-0 flex flex-col overflow-hidden" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
@@ -685,7 +719,9 @@ export default function UserManagementPage() {
               {/* Hàng nút cố định ở đáy */}
               <div className="shrink-0 px-6 py-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-slate-50/50" style={{ padding: '16px 24px', borderTop: '1px solid var(--color-border)', display: 'flex', justifyContent: 'flex-end', gap: '12px', background: 'var(--color-surface-hover)' }}>
                 <button type="button" onClick={() => setShowCreateModal(false)} className="btn btn-outline" disabled={createLoading}>{tr("Hủy")}</button>
-                <button type="submit" disabled={createLoading} className="btn btn-primary">{createLoading ? tr("Đang tạo...") : tr("Tạo Tài Khoản")}</button>
+                <button type="submit" disabled={createLoading} className="btn btn-primary">
+                  <span role="status">{createLoading ? tr('Đang tạo...') : tr('Tạo Tài Khoản')}</span>
+                </button>
               </div>
             </form>
           </div>
@@ -795,14 +831,17 @@ export default function UserManagementPage() {
 
             {/* Thân cuộn nội bộ */}
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '24px' }}>
+              <EduxAlert type={importedResult.skippedUsers ? 'warning' : 'success'}
+                title={tr(importedResult.importedUsers ? 'Đã xử lý file import' : 'Không có thành viên nào được thêm')}
+                message={importedResult.skippedUsers ? tr('Xem lý do ở phần chi tiết từng dòng.') : undefined} />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px', marginBottom: '20px' }}>
                 <div style={{ background: 'var(--color-surface-hover)', padding: '16px', borderRadius: '12px', textAlign: 'center' }}>
                   <div style={{ fontSize: '2rem', fontWeight: 800, color: '#10b981' }}>{importedResult.importedUsers || 0}</div>
-                  <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)' }}>{tr("Tài khoản đã tạo thành công")}</div>
+                  <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)' }}>{tr('Thành viên đã thêm')}</div>
                 </div>
                 <div style={{ background: 'var(--color-surface-hover)', padding: '16px', borderRadius: '12px', textAlign: 'center' }}>
                   <div style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--color-ink-muted)' }}>{importedResult.skippedUsers || 0}</div>
-                  <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)' }}>{tr("Bản ghi bỏ qua (trùng lặp)")}</div>
+                  <div style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted)' }}>{tr('Dòng bị bỏ qua')}</div>
                 </div>
               </div>
 

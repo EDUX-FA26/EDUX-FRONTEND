@@ -5,6 +5,7 @@ import {
   activateSemester,
   closeSemester,
   createSemester,
+  getSemesterCalendar,
   getSemesters,
   lockSemester,
   reopenSemester,
@@ -124,6 +125,8 @@ export default function SemesterManagementPage() {
   const navigate = useNavigate();
   const [semesters, setSemesters] = useState([]);
   const [allSemesters, setAllSemesters] = useState([]);
+  const [calendar, setCalendar] = useState(null);
+  const [notice, setNotice] = useState('');
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [draftSearch, setDraftSearch] = useState('');
@@ -148,15 +151,17 @@ export default function SemesterManagementPage() {
         params.is_active = 'false';
         params.is_locked = 'false';
       }
-      if (status === 'current') params.is_current = 'true';
+      if (status === 'current') params.in_session = 'true';
       if (status === 'locked') params.is_locked = 'true';
-      const [response, summaryResponse] = await Promise.all([
+      const [response, summaryResponse, schoolCalendar] = await Promise.all([
         getSemesters(params),
         getSemesters({ page: 1, limit: 100 }),
+        getSemesterCalendar(),
       ]);
       setSemesters(response.data || []);
       setTotal(response.pagination?.total ?? response.total ?? 0);
       setAllSemesters(summaryResponse.data || []);
+      setCalendar(schoolCalendar);
     } catch (requestError) {
       setError(errorMessage(requestError, tr("Không thể tải danh sách học kỳ.")));
       setSemesters([]);
@@ -172,6 +177,7 @@ export default function SemesterManagementPage() {
   };
 
   const openCreate = () => {
+    setNotice('');
     setFormError('');
     setModal({ type: 'create', semester: null });
   };
@@ -187,6 +193,7 @@ export default function SemesterManagementPage() {
     try {
       if (modal.type === 'edit') await updateSemester(modal.semester.id, payload);
       else await createSemester(payload);
+      setNotice(modal.type === 'edit' ? tr('Đã cập nhật học kỳ.') : tr('Đã tạo học kỳ.'));
       setModal(null);
       await load();
       notifySemesterChanged();
@@ -205,7 +212,7 @@ export default function SemesterManagementPage() {
       lock: tr("khóa vĩnh viễn"),
     };
     const notes = {
-      activate: tr("Học kỳ này sẽ trở thành học kỳ hiện tại của toàn hệ thống."),
+      activate: tr("Học kỳ này được ưu tiên hiển thị nếu các học kỳ của trường trùng thời gian."),
       close: tr("Học kỳ sẽ ngừng hoạt động và không còn là học kỳ hiện tại."),
       reopen: tr("Học kỳ sẽ được mở lại để tiếp tục quản lý lớp học hoặc đặt làm học kỳ hiện tại."),
       lock: tr("Học kỳ đã khóa không thể chỉnh sửa, mở lại hoặc kích hoạt lại."),
@@ -229,7 +236,8 @@ export default function SemesterManagementPage() {
   };
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
-  const currentSemester = allSemesters.find((item) => item.is_current);
+  const currentSemester = calendar?.current;
+  const headerSemester = currentSemester || calendar?.upcoming;
   const openCount = allSemesters.filter((item) => item.is_active && !item.is_locked).length;
   const lockedCount = allSemesters.filter((item) => item.is_locked).length;
 
@@ -265,8 +273,8 @@ export default function SemesterManagementPage() {
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0 mb-3">
         <div className="bg-white rounded-xl border border-slate-200 py-2.5 px-4 flex flex-col justify-center min-h-[56px] shadow-2xs">
           <div className="text-xs font-medium text-slate-500">{tr("Học kỳ hiện tại")}</div>
-          <div className="text-sm sm:text-base font-bold text-slate-900 truncate mt-0.5" title={currentSemester ? `${currentSemester.code} — ${currentSemester.name}` : ''}>
-            {currentSemester ? `${currentSemester.code} — ${currentSemester.name}` : tr("Chưa chọn")}
+          <div className="text-sm sm:text-base font-bold text-slate-900 truncate mt-0.5" title={headerSemester?.name}>
+            {headerSemester ? `${currentSemester ? '' : tr('Sắp tới') + ' · '}${headerSemester.code}` : tr("Chưa có học kỳ đang diễn ra")}
           </div>
         </div>
         <div className="bg-white rounded-xl border border-slate-200 py-2.5 px-4 flex flex-col justify-center min-h-[56px] shadow-2xs">
@@ -320,7 +328,7 @@ export default function SemesterManagementPage() {
           onChange={(event) => { setStatus(event.target.value); setPage(1); }}
         >
           <option value="all">{tr("Tất cả trạng thái")}</option>
-          <option value="current">{tr("Hiện tại")}</option>
+          <option value="current">{tr("Đang diễn ra")}</option>
           <option value="active">{tr("Đang mở")}</option>
           <option value="closed">{tr("Đã đóng (chưa khóa)")}</option>
           <option value="locked">{tr("Đã khóa")}</option>
@@ -332,6 +340,7 @@ export default function SemesterManagementPage() {
 
       {/* Alert Error */}
       {error && <div className="shrink-0 mb-3"><EduxAlert type="error" message={error} /></div>}
+      {notice && <EduxAlert className="shrink-0 mb-3" type="success" message={notice} onClose={() => setNotice('')} />}
 
       {/* 5. Bảng danh sách học kỳ (cuộn nội bộ + sticky header) */}
       <section className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden shadow-xs" aria-label={tr("Danh sách học kỳ")}>
@@ -375,7 +384,8 @@ export default function SemesterManagementPage() {
                       </div>
                     </td>
                     <td><div className="module-badges">
-                      {semester.is_current && <span className="module-badge module-badge--success"><span className="material-symbols-outlined" style={{ fontSize: 15 }}>check_circle</span>{tr("Hiện tại")}</span>}
+                      {semester.is_in_session && <span className="module-badge module-badge--success"><span className="material-symbols-outlined" style={{ fontSize: 15 }}>check_circle</span>{tr("Đang diễn ra")}</span>}
+                      {semester.id === calendar?.upcoming?.id && <span className="module-badge">{tr('Sắp tới')}</span>}
                       <span className={`module-badge ${semester.is_active ? '' : 'module-badge--muted'}`}>{semester.is_active ? tr("Đang mở") : tr("Đã đóng")}</span>
                       {semester.is_locked && <span className="module-badge module-badge--danger"><span className="material-symbols-outlined" style={{ fontSize: 15 }}>lock</span>{tr("Đã khóa")}</span>}
                     </div></td>

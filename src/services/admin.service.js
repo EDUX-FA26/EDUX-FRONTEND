@@ -132,7 +132,7 @@ export const importExcel = async (file) => {
   formData.append("file", file);
 
   const response = await api.post(
-    `${ADMIN}/users/import`,
+    `${ADMIN}/classes/import`,
     formData,
     { schoolScoped: true }
   );
@@ -155,14 +155,14 @@ export const importAutoAssignClasses = async (
   return response.data;
 };
 
-export const importUsers = async (file) => {
+export const importUsers = async (file, onUploadProgress) => {
   const formData = new FormData();
   formData.append("file", file);
 
   const response = await api.post(
     `${ADMIN}/users/import-list`,
     formData,
-    { schoolScoped: true }
+    { schoolScoped: true, onUploadProgress }
   );
 
   return response.data;

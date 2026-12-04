@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useSearchParams, useNavigate } from 'react-router-dom';
+import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   getAllClasses,
   createAdminClass,
@@ -43,6 +43,7 @@ export default function ClassManagementPage() {
 
   // Create / Edit / Delete / View states
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [createError, setCreateError] = useState('');
   const [createForm, setCreateForm] = useState({
     class_code: '',
     semester_id: '',
@@ -93,18 +94,23 @@ export default function ClassManagementPage() {
 
   const handleImportExcel = async (e, isAutoAssign = false) => {
     const file = e.target.files?.[0];
-    if (!file) return;
+    e.target.value = '';
+    if (!file || importing || submitting) return;
 
+    setAlertState(null);
     setImporting(true);
     try {
       const res = isAutoAssign ? await importAutoAssignClasses(file) : await importExcel(file);
-      setImportedResult(res.data);
+      const result = res.data;
+      setImportedResult(result);
       fetchClasses();
       fetchCatalogData();
+      window.dispatchEvent(new CustomEvent('edux:semester-updated'));
+      const changed = result.importedClasses || result.importedMembers || result.importedSessions || result.importedUsers || result.importedSubjects || result.importedSemesters;
       setAlertState({
-        type: 'success',
-        title: tr("Thành công!"),
-        message: tr("Import dữ liệu lớp học từ Excel thành công!"),
+        type: changed ? 'success' : 'info',
+        title: tr(changed ? 'Thành công!' : 'Dữ liệu đã có trong trường'),
+        message: tr(changed ? 'Import dữ liệu lớp học từ Excel thành công!' : 'File này không bổ sung bản ghi mới.'),
       });
     } catch (err) {
       setAlertState({
@@ -114,7 +120,6 @@ export default function ClassManagementPage() {
       });
     } finally {
       setImporting(false);
-      e.target.value = null;
     }
   };
 
@@ -132,8 +137,12 @@ export default function ClassManagementPage() {
   }, [lang]);
 
   const openCreateClassModal = () => {
+    setCreateError('');
+    setAlertState(null);
     const activeSemesters = semestersList.filter(s => s.is_active && !s.is_locked);
-    const defaultSem = activeSemesters.find(s => s.is_current) || activeSemesters[0] || semestersList[0];
+    const defaultSem = activeSemesters.find(s => s.is_in_session && s.is_current) ||
+      activeSemesters.find(s => s.is_in_session) ||
+      activeSemesters.findLast(s => Date.parse(s.start_date) > Date.now()) || activeSemesters[0];
     const defaultSub = subjectsList[0];
     const defaultLec = lecturersList[0];
     setCreateForm({
@@ -148,6 +157,8 @@ export default function ClassManagementPage() {
 
   const handleCreateClass = async (e) => {
     e.preventDefault();
+    if (submitting || importing) return;
+    setCreateError('');
     setSubmitting(true);
     try {
       await createAdminClass({
@@ -158,18 +169,15 @@ export default function ClassManagementPage() {
         max_students: Number(createForm.max_students) || 30,
       });
       setShowCreateModal(false);
-      await fetchClasses();
       setAlertState({
         type: 'success',
         title: tr("Thành công!"),
         message: tr("Tạo lớp học mới thành công!"),
       });
+      fetchClasses();
     } catch (err) {
-      setAlertState({
-        type: 'error',
-        title: tr("Đã xảy ra lỗi!"),
-        message: err.response?.data?.message || tr("Không thể tạo lớp học"),
-      });
+      const data = err.response?.data;
+      setCreateError(data?.errors?.map(issue => tr(issue.message)).join(' · ') || tr(data?.message || 'Không thể tạo lớp học'));
     } finally {
       setSubmitting(false);
     }
@@ -370,7 +378,7 @@ export default function ClassManagementPage() {
           </button>
           <input
             type="file"
-            accept=".xlsx, .xls"
+            accept=".xlsx"
             style={{ display: 'none' }}
             ref={fileInputRef}
             onChange={(e) => handleImportExcel(e, false)}
@@ -385,7 +393,7 @@ export default function ClassManagementPage() {
           <button
             type="button"
             onClick={() => autoAssignInputRef.current?.click()}
-            disabled={importing}
+            disabled={importing || submitting}
             className="h-9 px-3 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             title={tr("Tự động chia 30 SV/lớp và phân công giảng viên theo Khoa")}
           >
@@ -395,11 +403,11 @@ export default function ClassManagementPage() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            disabled={importing}
+            disabled={importing || submitting}
             className="h-9 px-3 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs font-semibold text-slate-700 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>upload_file</span>
-            <span>{importing ? tr("Đang xử lý...") : tr("Import Khung Đào Tạo")}</span>
+            <span>{tr("Import Khung Đào Tạo")}</span>
           </button>
           <button
             type="button"
@@ -421,7 +429,13 @@ export default function ClassManagementPage() {
       </div>
 
       {/* Alert Notifications */}
-      {alertState && (
+      {importing && (
+        <div role="status" className="mb-3 flex shrink-0 items-center gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-3 text-sm text-[var(--color-ink)]">
+          <span aria-hidden="true" className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-r-transparent motion-reduce:animate-none" />
+          {tr('Đang nhập khung đào tạo…')}
+        </div>
+      )}
+      {alertState && !importedResult && (
         <div className="shrink-0 mb-3">
           <EduxAlert
             type={alertState.type}
@@ -472,7 +486,7 @@ export default function ClassManagementPage() {
             {/* Body */}
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 24px' }}>
               <p style={{ color: 'var(--color-ink-muted)', marginBottom: '12px', fontSize: '0.9rem', lineHeight: '1.6' }}>
-                <strong>{tr("1. Import Khung Đào Tạo (Đã xếp lớp - 10 cột):")}</strong> {tr("Dành cho file đã có sẵn Mã Lớp và Giảng Viên. Hệ thống tự tạo tài khoản/khoa/môn/học kỳ nếu chưa tồn tại.")}
+                <strong>{tr("1. Import Khung Đào Tạo (Đã xếp lớp - 10 cột):")}</strong> {tr("Dành cho file đã có sẵn Mã Lớp và Giảng Viên. Hệ thống tự tạo tài khoản/khoa/môn/học kỳ nếu chưa tồn tại.")} {tr("Với học kỳ mới, thêm ngày bắt đầu ở cột 12 hoặc lịch chi tiết trong sheet Slots.")}
               </p>
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '16px' }}>
                 {[tr("1. Mã SV"), tr("2. Tên SV"), '3. Email SV', tr("4. Mã Khoa"), tr("5. Kỳ Học"), tr("6. Mã Lớp"), tr("7. Mã Môn"), tr("8. Mã GV"), tr("9. Tên GV"), '10. Email GV'].map((col, idx) => (
@@ -724,7 +738,7 @@ export default function ClassManagementPage() {
         <div
           className="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6"
           style={{ position: 'fixed', inset: 0, zIndex: 9999, background: 'rgba(15, 23, 42, 0.5)', backdropFilter: 'blur(4px)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          onClick={(e) => { if (e.target === e.currentTarget) setShowCreateModal(false); }}
+          onClick={(e) => { if (!submitting && e.target === e.currentTarget) setShowCreateModal(false); }}
         >
           <div
             className="w-full max-w-lg max-h-[88vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-fade-in border border-slate-200"
@@ -737,6 +751,7 @@ export default function ClassManagementPage() {
               <button
                 type="button"
                 onClick={() => setShowCreateModal(false)}
+                disabled={submitting}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }}>close</span>
@@ -744,6 +759,7 @@ export default function ClassManagementPage() {
             </div>
 
             {/* Form */}
+            {createError && <EduxAlert type="error" title={tr('Không thể tạo lớp học')} message={createError} className="mx-4 mt-3 shrink-0" />}
             <form onSubmit={handleCreateClass} className="flex-1 min-h-0 flex flex-col overflow-hidden" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, margin: 0 }}>
               {/* Thân cuộn nội bộ */}
               <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-4" style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -783,8 +799,8 @@ export default function ClassManagementPage() {
                   >
                     <option value="">{tr("-- Chọn học kỳ --")}</option>
                     {semestersList.map(sem => (
-                      <option key={sem.id} value={sem.id} disabled={sem.is_locked}>
-                        {sem.code} — {sem.name} ({sem.academic_year}){sem.is_current ? (lang === 'en' ? ' [Current]' : ' [Hiện tại]') : ''}{sem.is_locked ? (lang === 'en' ? ' [Locked]' : ' [Đã khóa]') : ''}
+                      <option key={sem.id} value={sem.id} disabled={sem.is_locked || !sem.is_active}>
+                        {sem.code} — {sem.name} ({sem.academic_year}){sem.is_in_session ? (lang === 'en' ? ' [In session]' : ' [Đang diễn ra]') : ''}{sem.is_locked ? (lang === 'en' ? ' [Locked]' : ' [Đã khóa]') : ''}
                       </option>
                     ))}
                   </select>
@@ -942,14 +958,16 @@ export default function ClassManagementPage() {
       {/* Modal Import Result */}
       {importedResult && typeof document !== 'undefined' && createPortal(
         <div className="fixed inset-0 z-[9999] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 sm:p-6" style={{ position: 'fixed', inset: 0, zIndex: 9999 }}>
-          <div className="w-full max-w-2xl max-h-[88vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-fade-in border border-slate-200">
+          <div role="dialog" aria-modal="true" aria-labelledby="class-import-result-title" className="w-full max-w-2xl max-h-[88vh] bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden animate-fade-in border border-slate-200">
             {/* Header cố định */}
             <div className="shrink-0 px-6 py-5 border-b border-slate-100 flex items-center justify-between" style={{ padding: '20px 24px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <h2 style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <h2 id="class-import-result-title" style={{ fontSize: '1.5rem', fontWeight: 800, margin: 0, color: 'var(--color-primary)', display: 'flex', alignItems: 'center', gap: '12px' }}>
                 <span className="material-symbols-outlined" style={{ fontSize: '28px' }}>check_circle</span>
-                {tr("Nhập Dữ Liệu Thành Công")}
+                {tr('Kết quả nhập khung đào tạo')}
               </h2>
               <button
+                type="button"
+                aria-label={lang === 'en' ? 'Close import results' : 'Đóng kết quả nhập'}
                 onClick={() => setImportedResult(null)}
                 style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--color-ink-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
               >
@@ -959,10 +977,15 @@ export default function ClassManagementPage() {
 
             {/* Thân cuộn nội dung */}
             <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-5" style={{ padding: '24px', overflowY: 'auto' }}>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '24px' }}>
+              {alertState && <EduxAlert type={alertState.type} title={alertState.title} message={alertState.message} />}
+              <div className="flex flex-wrap gap-3 text-sm">
+                <Link className="font-semibold text-[var(--color-primary)]" to="/admin/semesters">{tr('Học kỳ mới')} ({importedResult.importedSemesters ?? 0})</Link>
+                <Link className="font-semibold text-[var(--color-primary)]" to="/admin/subjects">{tr('Môn học mới')} ({importedResult.importedSubjects ?? 0})</Link>
+              </div>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4" style={{ marginBottom: '24px' }}>
                 <div style={{ background: 'linear-gradient(135deg, rgba(234, 88, 12, 0.1) 0%, rgba(234, 88, 12, 0.05) 100%)', padding: '16px', borderRadius: '14px', textAlign: 'center', border: '1px solid rgba(234, 88, 12, 0.2)' }}>
                   <div style={{ fontSize: '2.25rem', fontWeight: 800, color: 'var(--color-primary)', lineHeight: 1 }}>{importedResult.importedUsers || 0}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>{tr("User Mới Tạo")}</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>{tr("Thành viên đã thêm")}</div>
                 </div>
                 <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0.05) 100%)', padding: '16px', borderRadius: '14px', textAlign: 'center', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
                   <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#10b981', lineHeight: 1 }}>{importedResult.importedClasses}</div>
@@ -972,7 +995,31 @@ export default function ClassManagementPage() {
                   <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#6366f1', lineHeight: 1 }}>{importedResult.importedMembers}</div>
                   <div style={{ fontSize: '0.85rem', color: 'var(--color-ink)', fontWeight: 600, marginTop: '8px' }}>{tr("Lượt Xếp Lớp")}</div>
                 </div>
+                <div className="rounded-[14px] border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-center">
+                  <div className="text-4xl font-extrabold leading-none text-[var(--color-ink)]">{importedResult.importedSessions ?? 0}</div>
+                  <div className="mt-2 text-sm font-semibold text-[var(--color-ink)]">{tr("Buổi học đã tạo")}</div>
+                </div>
               </div>
+
+              {importedResult.credentials?.length > 0 && (
+                <details className="rounded-xl border border-[var(--color-border)] p-3 text-[var(--color-ink)]">
+                  <summary className="cursor-pointer font-semibold">{tr("Mật khẩu tạm thời — chỉ hiển thị lần này")} ({importedResult.credentials.length})</summary>
+                  <div className="mt-3 max-h-60 overflow-auto">
+                    <table className="w-full text-left text-sm">
+                      <thead>
+                        <tr><th className="p-2">Email</th><th className="p-2">{tr("Mật khẩu tạm")}</th></tr>
+                      </thead>
+                      <tbody>
+                        {importedResult.credentials.map(({ email, password }) => (
+                          <tr key={email} className="border-t border-[var(--color-border)]">
+                            <td className="p-2">{email}</td><td className="p-2 font-mono select-all">{password}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              )}
 
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '14px', color: 'var(--color-ink)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="material-symbols-outlined" style={{ color: 'var(--color-ink-muted)' }}>list_alt</span>

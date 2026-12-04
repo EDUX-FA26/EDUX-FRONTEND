@@ -635,7 +635,7 @@ const vi = {
       badge: 'Hệ Thống Quản Trị Trường',
       title: 'Bảng Điều Khiển Quản Trị',
       welcome: 'Xin chào',
-      welcomeSub: 'Giám sát hoạt động và điều hành toàn bộ hệ thống trường học.',
+      welcomeSchoolAdmin: 'Xin chào, quản trị viên của',
       btnBroadcast: 'Phát Thông Báo Toàn Trường',
       quickLinks: {
         users: 'Quản lý Người Dùng',

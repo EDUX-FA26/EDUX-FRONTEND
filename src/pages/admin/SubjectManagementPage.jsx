@@ -314,6 +314,7 @@ export default function SubjectManagementPage() {
   const [deptSearch, setDeptSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [modal, setModal] = useState(null);
   const [deptModal, setDeptModal] = useState(null);
   const [topicSubject, setTopicSubject] = useState(null);
@@ -357,9 +358,13 @@ export default function SubjectManagementPage() {
   const submitForm = async (payload) => {
     setSaving(true);
     setFormError('');
+    setNotice('');
     try {
       if (modal.type === 'edit') await updateSubject(modal.subject.id, payload);
       else await createSubject(payload);
+      setNotice(modal.type === 'edit'
+        ? (lang === 'en' ? 'Subject updated.' : 'Đã cập nhật môn học.')
+        : (lang === 'en' ? 'Subject created.' : 'Đã tạo môn học.'));
       setModal(null);
       await load();
     } catch (requestError) {
@@ -611,6 +616,7 @@ export default function SubjectManagementPage() {
       </div>
 
       {error && <div className="shrink-0 mb-3"><EduxAlert type="error" message={error} /></div>}
+      {notice && <EduxAlert className="shrink-0 mb-3" type="success" message={notice} onClose={() => setNotice('')} />}
 
       {/* 4. Table card với scroll nội bộ và phân trang cố định */}
       <section className="flex-1 min-h-0 bg-white rounded-2xl border border-slate-200 flex flex-col overflow-hidden shadow-xs" aria-label={activeTab === 'subjects' ? tr("Danh sách môn học") : tr("Danh sách Khoa / Bộ môn")}>
