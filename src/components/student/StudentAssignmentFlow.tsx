@@ -53,12 +53,14 @@ import './StudentAssignmentFlow.css';
 export type ViewMode = 'VIEW_STATUS' | 'FORM';
 export type FormStep = 1 | 2;
 
-export type RubricKey =
+export type DefaultRubricKey =
   | 'decomposition'
   | 'pattern'
   | 'abstraction'
   | 'algorithmic'
   | 'reflection';
+
+export type RubricKey = string;
 
 export type AiTool =
   | 'ChatGPT'
@@ -200,10 +202,12 @@ export interface SanityCheckResult {
    ========================================================================== */
 
 export const RUBRIC_METADATA: Record<
-  RubricKey,
+  DefaultRubricKey,
   {
     title: string;
     description: string;
+    defaultWeight: number;
+    criterionKey: string;
     icon: React.ComponentType<{ className?: string; size?: number }>;
     placeholderPrompt: string;
     placeholderResponse: string;
@@ -213,6 +217,8 @@ export const RUBRIC_METADATA: Record<
   decomposition: {
     title: 'Decomposition',
     description: 'Breaking down complex problems into smaller, manageable parts.',
+    defaultWeight: 20,
+    criterionKey: 'DECOMPOSITION',
     icon: Puzzle,
     placeholderPrompt: 'e.g., Help me break down the e-commerce checkout flow into microservices...',
     placeholderResponse: 'e.g., The AI suggested 4 decoupled modules: Order, Cart, Payment, and Shipping...',
@@ -221,6 +227,8 @@ export const RUBRIC_METADATA: Record<
   pattern: {
     title: 'Pattern Recognition',
     description: 'Identifying trends, similarities, or recurring rules in the problem or data.',
+    defaultWeight: 20,
+    criterionKey: 'PATTERN_RECOGNITION',
     icon: Scan,
     placeholderPrompt: 'e.g., What architectural design patterns best fit asynchronous order processing?',
     placeholderResponse: 'e.g., Recommended Saga pattern with RabbitMQ or Outbox Pattern with PostgreSQL...',
@@ -229,6 +237,8 @@ export const RUBRIC_METADATA: Record<
   abstraction: {
     title: 'Abstraction',
     description: 'Focusing on important information only, ignoring irrelevant details.',
+    defaultWeight: 25,
+    criterionKey: 'ABSTRACTION',
     icon: Layers,
     placeholderPrompt: 'e.g., Create a high-level entity relationship diagram omitting audit fields...',
     placeholderResponse: 'e.g., AI provided a clean C4 Container diagram highlighting public APIs...',
@@ -237,6 +247,8 @@ export const RUBRIC_METADATA: Record<
   algorithmic: {
     title: 'Algorithmic Thinking',
     description: 'Developing step-by-step solutions or rules to solve the problem.',
+    defaultWeight: 25,
+    criterionKey: 'ALGORITHMIC_THINKING',
     icon: GitBranch,
     placeholderPrompt: 'e.g., Outline the step-by-step reconciliation algorithm for failed transactions...',
     placeholderResponse: 'e.g., 5-step exponential backoff retry followed by dead-letter queue routing...',
@@ -245,6 +257,8 @@ export const RUBRIC_METADATA: Record<
   reflection: {
     title: 'Reflection',
     description: 'Critically assessing AI suggestions and evaluating learning outcomes.',
+    defaultWeight: 10,
+    criterionKey: 'REFLECTION',
     icon: Lightbulb,
     placeholderPrompt: 'e.g., What are the security pitfalls of relying solely on JWT in our design?',
     placeholderResponse: 'e.g., Highlighted token revocation challenges and secret key leakage risks...',
@@ -274,6 +288,30 @@ export const DECISION_OPTIONS: Array<{ value: string; label: string }> = [
   ...AI_DECISIONS.map((dec) => ({ value: dec, label: dec })),
 ];
 
+const CRITERION_KEY_TO_RUBRIC_KEY: Record<string, DefaultRubricKey> = {
+  PROBLEM_ABSTRACTION: 'decomposition',
+  DECOMPOSITION: 'decomposition',
+  decomposition: 'decomposition',
+
+  IMPLEMENTATION_QUALITY: 'pattern',
+  PATTERN_RECOGNITION: 'pattern',
+  pattern: 'pattern',
+  pattern_recognition: 'pattern',
+
+  CRITICAL_EVALUATION: 'abstraction',
+  ABSTRACTION: 'abstraction',
+  abstraction: 'abstraction',
+
+  AI_INTERACTION: 'algorithmic',
+  ALGORITHMIC_THINKING: 'algorithmic',
+  algorithmic: 'algorithmic',
+  algorithmic_thinking: 'algorithmic',
+
+  METACOGNITIVE_REFLECTION: 'reflection',
+  REFLECTION: 'reflection',
+  reflection: 'reflection',
+};
+
 export const getActiveRubricKeys = (rubricConfigs?: any[]): RubricKey[] => {
   if (!rubricConfigs || !Array.isArray(rubricConfigs) || rubricConfigs.length === 0) {
     return ['decomposition', 'pattern', 'abstraction', 'algorithmic', 'reflection'];
@@ -284,39 +322,67 @@ export const getActiveRubricKeys = (rubricConfigs?: any[]): RubricKey[] => {
     return ['decomposition', 'pattern', 'abstraction', 'algorithmic', 'reflection'];
   }
 
-  const KEY_MAP: Record<string, RubricKey> = {
-    PROBLEM_ABSTRACTION: 'decomposition',
-    DECOMPOSITION: 'decomposition',
-    decomposition: 'decomposition',
-
-    IMPLEMENTATION_QUALITY: 'pattern',
-    PATTERN_RECOGNITION: 'pattern',
-    pattern: 'pattern',
-    pattern_recognition: 'pattern',
-
-    CRITICAL_EVALUATION: 'abstraction',
-    ABSTRACTION: 'abstraction',
-    abstraction: 'abstraction',
-
-    AI_INTERACTION: 'algorithmic',
-    ALGORITHMIC_THINKING: 'algorithmic',
-    algorithmic: 'algorithmic',
-    algorithmic_thinking: 'algorithmic',
-
-    METACOGNITIVE_REFLECTION: 'reflection',
-    REFLECTION: 'reflection',
-    reflection: 'reflection',
-  };
-
   const keys: RubricKey[] = [];
   enabled.forEach((c: any) => {
-    const k = KEY_MAP[c.criterion_key] || (c.criterion_key ? (String(c.criterion_key).toLowerCase() as RubricKey) : null);
+    const rawKey = String(c.criterion_key || c.code || '').trim();
+    const mapped = CRITERION_KEY_TO_RUBRIC_KEY[rawKey] || CRITERION_KEY_TO_RUBRIC_KEY[rawKey.toUpperCase()];
+    const k = mapped || rawKey;
     if (k && !keys.includes(k)) {
       keys.push(k);
     }
   });
 
   return keys.length > 0 ? keys : ['decomposition', 'pattern', 'abstraction', 'algorithmic', 'reflection'];
+};
+
+export const getRubricMeta = (key: RubricKey, rubricConfigs?: any[]) => {
+  const stdKey = (CRITERION_KEY_TO_RUBRIC_KEY[key] || CRITERION_KEY_TO_RUBRIC_KEY[String(key).toUpperCase()]) as DefaultRubricKey | undefined;
+  const stdMeta = stdKey ? RUBRIC_METADATA[stdKey] : undefined;
+
+  const matchedConfig = Array.isArray(rubricConfigs)
+    ? rubricConfigs.find((c: any) => {
+        const rawKey = String(c.criterion_key || c.code || '').trim();
+        const mapped = CRITERION_KEY_TO_RUBRIC_KEY[rawKey] || CRITERION_KEY_TO_RUBRIC_KEY[rawKey.toUpperCase()];
+        return rawKey === key || mapped === key;
+      })
+    : undefined;
+
+  const resolvedWeight = matchedConfig
+    ? Number(
+        matchedConfig.weight_percent ??
+          matchedConfig.weight ??
+          matchedConfig.percentage ??
+          (matchedConfig.max_score ? Math.round(Number(matchedConfig.max_score) * 10) : 0)
+      )
+    : (stdMeta?.defaultWeight ?? 0);
+
+  return {
+    criterionKey: matchedConfig?.criterion_key || matchedConfig?.code || stdMeta?.criterionKey || String(key).toUpperCase(),
+    title: matchedConfig?.criterion_name || matchedConfig?.name || stdMeta?.title || String(key),
+    description: stdMeta?.description || 'Tiêu chí đánh giá theo cấu hình rubric của giảng viên.',
+    weightPercent: Number.isFinite(resolvedWeight) ? resolvedWeight : 0,
+    icon: stdMeta?.icon || Layers,
+    placeholderPrompt: stdMeta?.placeholderPrompt || 'Mô tả prompt hoặc cách bạn sử dụng AI cho tiêu chí này...',
+    placeholderResponse: stdMeta?.placeholderResponse || 'Tóm tắt phản hồi/gợi ý của AI...',
+    placeholderReflection: stdMeta?.placeholderReflection || 'Tự đánh giá, kiểm chứng và phản tư của bạn đối với tiêu chí này...',
+  };
+};
+
+export const getDefaultDeclarationItem = (key: RubricKey, rubricConfigs?: any[]): AiDeclarationRubric => {
+  const meta = getRubricMeta(key, rubricConfigs);
+  return {
+    rubricKey: key,
+    criterion_key: meta.criterionKey,
+    criterion_name: meta.title,
+    title: meta.title,
+    description: meta.description,
+    aiTool: '',
+    decision: NOT_DECLARED_DECISION,
+    prompt: '',
+    responseSummary: '',
+    reflection: '',
+    isCompleted: false,
+  } as AiDeclarationRubric;
 };
 
 export const INITIAL_DECLARATIONS: Record<RubricKey, AiDeclarationRubric> = {
@@ -1166,8 +1232,8 @@ export const AiAuditLogCard: React.FC<AiAuditLogCardProps> = ({
       {/* Rubric Breakdown List */}
       <div className="space-y-2.5">
         {rubricKeys.map((key, idx) => {
-          const item = activeDeclarations?.[key] || INITIAL_DECLARATIONS[key];
-          const meta = RUBRIC_METADATA[key];
+          const meta = getRubricMeta(key, rubricConfigs);
+          const item = activeDeclarations?.[key] || getDefaultDeclarationItem(key, rubricConfigs);
           const Icon = meta.icon;
           const isExpanded = expandedKey === key;
           const badge = getDecisionBadgeStyle(item?.decision);
@@ -2392,12 +2458,12 @@ export const AiDecisionSelector: React.FC<AiDecisionSelectorProps> = ({
   );
 };
 
-function makeDefaultDeclarations(): Record<RubricKey, AiDeclarationRubric> {
-  const keys: RubricKey[] = ['decomposition', 'pattern', 'abstraction', 'algorithmic', 'reflection'];
+function makeDefaultDeclarations(rubricConfigs?: any[]): Record<RubricKey, AiDeclarationRubric> {
+  const keys: RubricKey[] = getActiveRubricKeys(rubricConfigs);
   const result = {} as Record<RubricKey, AiDeclarationRubric>;
   keys.forEach(k => {
     result[k] = {
-      ...INITIAL_DECLARATIONS[k],
+      ...getDefaultDeclarationItem(k, rubricConfigs),
       aiTool: '',
       decision: NOT_DECLARED_DECISION,
       isModified: false,
@@ -2406,7 +2472,7 @@ function makeDefaultDeclarations(): Record<RubricKey, AiDeclarationRubric> {
   return result;
 }
 
-function makeDefaultScope(idx: number): AiScope {
+function makeDefaultScope(idx: number, rubricConfigs?: any[]): AiScope {
   const id = `scope-${Date.now()}-${idx + 1}`;
   return {
     id,
@@ -2415,7 +2481,7 @@ function makeDefaultScope(idx: number): AiScope {
     title: `Khai báo ${idx + 1}`,
     scope_description: '',
     description: '',
-    declarations: makeDefaultDeclarations(),
+    declarations: makeDefaultDeclarations(rubricConfigs),
   };
 }
 
@@ -2509,7 +2575,7 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
   // ── Scope helpers ──────────────────────────────────────────────────────────
   const safeIdx = Math.min(activeScopeIdx, scopes.length - 1);
   const currentScope = scopes[safeIdx];
-  const declarations = currentScope?.declarations || makeDefaultDeclarations();
+  const declarations = currentScope?.declarations || makeDefaultDeclarations(rubricConfigs);
 
   // Wheel listener: chuyển con lăn chuột dọc (deltaY) thành cuộn ngang cho chuột cắm dây/chuột rời
   useEffect(() => {
@@ -2600,14 +2666,19 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
     field: RubricFormField,
     value: string
   ) => {
+    const meta = getRubricMeta(key, rubricConfigs);
     const next = scopes.map((s, i) => {
       if (i !== safeIdx) return s;
-      const current = s.declarations[key] || INITIAL_DECLARATIONS[key];
+      const current = s.declarations[key] || getDefaultDeclarationItem(key, rubricConfigs);
       const updatedItem: AiDeclarationRubric = {
         ...current,
+        rubricKey: key,
+        criterion_key: meta.criterionKey,
+        criterion_name: meta.title,
+        title: meta.title,
         [field]: value as any,
         isModified: true,
-      };
+      } as AiDeclarationRubric;
       // Chỉ tính hoàn thành khi ĐÃ ĐIỀN ĐỦ cả 3 mục text: Prompt, Response, Reflection
       const hasContent = isRubricDeclaredComplete(updatedItem);
       updatedItem.isCompleted = hasContent;
@@ -2619,9 +2690,11 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
   const handleClearRubric = (key: RubricKey) => {
     const next = scopes.map((s, i) => {
       if (i !== safeIdx) return s;
-      const meta = RUBRIC_METADATA[key];
+      const meta = getRubricMeta(key, rubricConfigs);
       const resetItem: AiDeclarationRubric = {
         rubricKey: key,
+        criterion_key: meta.criterionKey,
+        criterion_name: meta.title,
         title: meta.title,
         description: meta.description,
         aiTool: '',
@@ -2631,7 +2704,7 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
         reflection: '',
         isCompleted: false,
         isModified: false,
-      };
+      } as AiDeclarationRubric;
       return { ...s, declarations: { ...s.declarations, [key]: resetItem } };
     });
     setBlurredFields((prev) => {
@@ -2654,8 +2727,8 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
     }));
   };
 
-  const activeMeta = RUBRIC_METADATA[activeKey];
-  const activeItem = declarations[activeKey];
+  const activeMeta = getRubricMeta(activeKey, rubricConfigs);
+  const activeItem = declarations[activeKey] || getDefaultDeclarationItem(activeKey, rubricConfigs);
   const ActiveIcon = activeMeta.icon;
 
   const activeRawErrors = getRubricValidationErrors(activeItem);
@@ -2950,7 +3023,7 @@ export const AiRubricForm: React.FC<AiRubricFormProps> = ({
         {/* Danh sách 5 Rubrics bên trái */}
         <div className="col-span-12 md:col-span-4 min-w-0 space-y-2">
           {rubricKeys.map((key, index) => {
-            const meta = RUBRIC_METADATA[key];
+            const meta = getRubricMeta(key, rubricConfigs);
             const item = declarations[key];
             const isActive = activeKey === key;
             const isTouched = isRubricTouched(item);
@@ -3613,7 +3686,7 @@ export default function StudentAssignmentFlow({
       scope_title: 'Khai báo chung',
       description: '',
       scope_description: '',
-      declarations: sub.declarations || makeDefaultDeclarations(),
+      declarations: sub.declarations || makeDefaultDeclarations(assignment?.rubric_configs || (assignment as any)?.rubricConfigs),
     }];
   };
 
@@ -3689,11 +3762,12 @@ export default function StudentAssignmentFlow({
     setDraftRawFile(null);
     
     // Deep clone declarations
+    const rConfigs = assignment?.rubric_configs || (assignment as any)?.rubricConfigs;
     const clonedDeclarations = {} as Record<RubricKey, AiDeclarationRubric>;
-    const keys: RubricKey[] = ['decomposition', 'pattern', 'abstraction', 'algorithmic', 'reflection'];
+    const keys: RubricKey[] = activeRubricKeys;
     keys.forEach(k => {
       clonedDeclarations[k] = {
-        ...(submission.declarations?.[k] || INITIAL_DECLARATIONS[k]),
+        ...(submission.declarations?.[k] || getDefaultDeclarationItem(k, rConfigs)),
         isModified: false,
       };
     });
@@ -3703,7 +3777,7 @@ export default function StudentAssignmentFlow({
     setDraftScopes(getInitialScopes(submission).map(s => ({
       ...s,
       declarations: Object.fromEntries(
-        keys.map(k => [k, { ...(s.declarations[k] || INITIAL_DECLARATIONS[k]), isModified: false }])
+        keys.map(k => [k, { ...(s.declarations[k] || getDefaultDeclarationItem(k, rConfigs)), isModified: false }])
       ) as Record<RubricKey, AiDeclarationRubric>,
     })));
 
@@ -3722,11 +3796,12 @@ export default function StudentAssignmentFlow({
     setDraftFile(submission.file);
     setDraftRawFile(null);
 
+    const rConfigs = assignment?.rubric_configs || (assignment as any)?.rubricConfigs;
     const clonedDeclarations = {} as Record<RubricKey, AiDeclarationRubric>;
-    const keys: RubricKey[] = ['decomposition', 'pattern', 'abstraction', 'algorithmic', 'reflection'];
+    const keys: RubricKey[] = activeRubricKeys;
     keys.forEach(k => {
       clonedDeclarations[k] = {
-        ...(submission.declarations?.[k] || INITIAL_DECLARATIONS[k]),
+        ...(submission.declarations?.[k] || getDefaultDeclarationItem(k, rConfigs)),
         isModified: false,
       };
     });
@@ -3735,7 +3810,7 @@ export default function StudentAssignmentFlow({
     setDraftScopes(getInitialScopes(submission).map(s => ({
       ...s,
       declarations: Object.fromEntries(
-        keys.map(k => [k, { ...(s.declarations[k] || INITIAL_DECLARATIONS[k]), isModified: false }])
+        keys.map(k => [k, { ...(s.declarations[k] || getDefaultDeclarationItem(k, rConfigs)), isModified: false }])
       ) as Record<RubricKey, AiDeclarationRubric>,
     })));
 
