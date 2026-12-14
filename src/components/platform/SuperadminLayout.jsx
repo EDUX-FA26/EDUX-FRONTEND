@@ -23,6 +23,7 @@ import {
 const NAV_ITEMS = [
   { id: "dashboard", icon: LayoutDashboard, path: "/superadmin/dashboard", label: "Tổng quan & Doanh thu", labelEn: "Overview & Revenue" },
   { id: "managers", icon: Users, path: "/superadmin/managers", label: "Quản lý Manager", labelEn: "Manager Accounts" },
+  { id: "campuses", icon: Layers3, path: "/superadmin/campuses", label: "Cơ sở", labelEn: "Campuses" },
   { id: "plans", icon: Layers3, path: "/superadmin/plans", label: "Gói dịch vụ SaaS", labelEn: "SaaS Plans" },
   { id: "refunds", icon: CreditCard, path: "/superadmin/refunds", label: "Thanh toán & giao dịch", labelEn: "Payments & Transactions" },
   { id: "notifications", icon: Bell, path: "/superadmin/notifications", label: "Phát sóng Thông báo", labelEn: "Broadcast" },

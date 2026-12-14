@@ -1,11 +1,12 @@
 import React, { useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useLocation } from "react-router-dom";
 import { School, GraduationCap, ShieldCheck, BookOpen, ArrowRight, CheckCircle2, LogOut, RefreshCw, LoaderCircle, Layers3, AlertCircle, LockKeyhole } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { useLanguage } from "../../contexts/LanguageContext";
 import { ROLE_HOME } from "../../config/constants";
 import { useSchool } from "../../contexts/SchoolContext";
 import SettingsToggle from "../../components/common/SettingsToggle";
+import { getSchoolPaymentReturn } from "../../services/schoolPaymentReturn";
 import "./SchoolSelectionPage.css";
 
 const ROLE_ICONS = { student: GraduationCap, lecturer: BookOpen, school_admin: ShieldCheck };
@@ -18,11 +19,15 @@ export default function SchoolSelectionPage() {
   const [selectingId, setSelectingId] = useState(null);
   const [selectError, setSelectError] = useState(false);
   const currentSchoolId = currentSchool?.schoolId || currentSchool?.id;
+  const payment = getSchoolPaymentReturn(useLocation().state?.schoolPaymentReturn);
+  const paymentFor = (schoolId) => payment && (!payment.schoolId || payment.schoolId === schoolId)
+    && schools.some((school) => school.id === schoolId && ["school_admin", "admin"].includes(school.role))
+    ? payment.href : "/";
   const isLoading = status === "loading" || status === "idle";
 
   if (!isAuthenticated) return <Navigate to="/login" replace />;
   if (user?.platform_role) return <Navigate to={ROLE_HOME[user.platform_role] || "/"} replace />;
-  if (status === "ready" && schools.length === 1) return <Navigate to="/" replace />;
+  if (status === "ready" && schools.length === 1) return <Navigate to={paymentFor(currentSchoolId)} replace />;
 
   async function handleSelect(schoolId) {
     if (selectingId) return;
@@ -35,7 +40,7 @@ export default function SchoolSelectionPage() {
         return;
       }
       // Reload to clear tenant-specific state and socket connections.
-      window.location.replace("/");
+      window.location.replace(paymentFor(schoolId));
     } catch (err) {
       console.error("[SchoolSelection] Unable to select school:", err);
       setSelectError(true);

@@ -6,8 +6,6 @@ import {
   FileText,
   CreditCard,
   RefreshCw,
-  PlusCircle,
-  Mail,
   AlertTriangle,
   CheckCircle2,
   Clock,
@@ -27,11 +25,7 @@ import RevenueChart from "../superadmin/RevenueChart";
 import ManagerExportButton from "./ManagerExportButton";
 import EduxAlert from "../../components/common/EduxAlert";
 import api from "../../config/axios.config";
-import {
-  createSchool,
-  inviteSchoolAdmin,
-  remindSubscriptionRenewal,
-} from "../../services/platformApi";
+import { remindSubscriptionRenewal } from "../../services/platformApi";
 
 function formatCurrency(value) {
   return new Intl.NumberFormat("vi-VN", {
@@ -59,12 +53,6 @@ export default function ManagerDashboardPage() {
   const [actionMessage, setActionMessage] = useState("");
   const [activeChartTab, setActiveChartTab] = useState("all");
 
-  // Quick invite modal state
-  const [inviteModalOpen, setInviteModalOpen] = useState(false);
-  const [selectedSchoolId, setSelectedSchoolId] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteResult, setInviteResult] = useState(null);
-  const [inviting, setInviting] = useState(false);
 
   const loadData = async () => {
     setLoading(true);
@@ -94,33 +82,6 @@ export default function ManagerDashboardPage() {
     loadData();
   }, []);
 
-  const handleCreateBlankTenant = async () => {
-    try {
-      const res = await createSchool();
-      const school = res.data;
-      setActionMessage(t.manager.schoolPage.created(school.code || school.id));
-      loadData();
-      setSelectedSchoolId(school.id);
-      setInviteModalOpen(true);
-    } catch (err) {
-      setError(err.response?.data?.message || t.manager.schoolPage.createError);
-    }
-  };
-
-  const handleSendInvite = async (e) => {
-    e.preventDefault();
-    if (!selectedSchoolId || !inviteEmail) return;
-    setInviting(true);
-    try {
-      const res = await inviteSchoolAdmin(selectedSchoolId, inviteEmail);
-      setInviteResult(res.data);
-      setActionMessage(t.manager.schoolPage.invited(inviteEmail));
-    } catch (err) {
-      setError(err.response?.data?.message || t.manager.schoolPage.inviteError);
-    } finally {
-      setInviting(false);
-    }
-  };
 
   const handleRemindRenewal = async (subId, schoolName) => {
     setError("");
@@ -234,14 +195,13 @@ export default function ManagerDashboardPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleCreateBlankTenant}
+            <Link
+              to="/manager/schools"
               className="h-10 px-4 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs sm:text-sm font-semibold shadow-xs transition inline-flex items-center gap-2 cursor-pointer"
             >
-              <PlusCircle className="h-4 w-4" />
-              <span>{t?.manager?.schools?.btnCreate || "+ Khởi tạo Tenant trường mới"}</span>
-            </button>
+              <Building2 className="h-4 w-4" />
+              <span>{lang === "en" ? "Assigned campuses" : "Cơ sở được phân công"}</span>
+            </Link>
             <button
               type="button"
               onClick={loadData}
@@ -892,96 +852,6 @@ export default function ManagerDashboardPage() {
           </div>
         </div>
 
-        {/* Modal: Invite School Admin */}
-        {inviteModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-xs overflow-y-auto">
-            <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-[#f5ebe1] my-auto max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between border-b border-[#f5ebe1] pb-3">
-                <h3 className="text-base font-bold text-[#1f1b17]">{t.manager.schoolPage.invite}</h3>
-                <button
-                  onClick={() => {
-                    setInviteModalOpen(false);
-                    setInviteResult(null);
-                    setInviteEmail("");
-                  }}
-                  className="rounded-lg p-1 text-[#8c7166] hover:bg-[#fff8f5] cursor-pointer"
-                >
-                  &times;
-                </button>
-              </div>
-
-              {inviteResult ? (
-                <div className="mt-4 space-y-3">
-                  <div className="rounded-xl bg-emerald-50 p-4 border border-emerald-200 text-sm text-emerald-800">
-                    <p className="font-semibold">{t.manager.schoolPage.inviteCreated}</p>
-                    <p className="text-xs mt-1">{t.manager.schoolPage.sendLink}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <input
-                      readOnly
-                      value={`${window.location.origin}${inviteResult.inviteUrl}`}
-                      className="w-full rounded-lg border border-[#f5ebe1] bg-[#fff8f5] px-3 py-2 text-xs font-mono text-[#1f1b17] select-all"
-                    />
-                    <button
-                      onClick={() => {
-                        navigator.clipboard.writeText(`${window.location.origin}${inviteResult.inviteUrl}`);
-                        alert(t.manager.schoolPage.copied);
-                      }}
-                      className="rounded-lg bg-[#f27024] px-3 py-2 text-xs font-semibold text-white hover:bg-[#d95c14] whitespace-nowrap cursor-pointer"
-                    >
-                      {t.manager.schoolPage.copy}
-                    </button>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setInviteModalOpen(false);
-                      setInviteResult(null);
-                      setInviteEmail("");
-                    }}
-                    className="w-full mt-2 rounded-lg border border-[#f5ebe1] bg-white py-2 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] cursor-pointer"
-                  >
-                    {t.manager.schoolPage.close}
-                  </button>
-                </div>
-              ) : (
-                <form onSubmit={handleSendInvite} className="mt-4 space-y-4">
-                  <p className="text-xs text-[#545f73]">
-                    {t.manager.schoolPage.inviteHelp}
-                  </p>
-                  <div>
-                    <label className="block text-xs font-semibold text-[#1f1b17] mb-1">
-                      {t.manager.schoolPage.inviteEmail}
-                    </label>
-                    <input
-                      type="email"
-                      required
-                      placeholder="admin@school.edu.vn"
-                      value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
-                      className="w-full rounded-lg border border-[#f5ebe1] bg-white px-3 py-2 text-sm text-[#1f1b17] focus:border-[#f27024] focus:ring-1 focus:ring-[#f27024]"
-                    />
-                  </div>
-                  <div className="flex items-center justify-end gap-2 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setInviteModalOpen(false)}
-                      className="rounded-lg border border-[#f5ebe1] bg-white px-3 py-2 text-xs font-semibold text-[#545f73] hover:bg-[#fff8f5] cursor-pointer"
-                    >
-                      {t.manager.schoolPage.cancel}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={inviting}
-                      className="rounded-lg bg-[#f27024] px-4 py-2 text-xs font-semibold text-white hover:bg-[#d95c14] disabled:opacity-50 transition cursor-pointer"
-                    >
-                      {inviting ? t.manager.schoolPage.sending : t.manager.schoolPage.sendInvite}
-                    </button>
-                  </div>
-                </form>
-              )}
-            </div>
-          </div>
-        )}
       </div>
     </ManagerLayout>
   );

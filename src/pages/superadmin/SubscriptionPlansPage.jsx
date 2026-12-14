@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import SuperadminLayout from "../../components/platform/SuperadminLayout";
+import PlanTermsPanel from "./PlanTermsPanel";
 import {
   getPlans,
   createPlan,
@@ -93,6 +94,7 @@ function PlanDirectory({ initialSearch }) {
   const [createSubmitting, setCreateSubmitting] = useState(false);
 
   const [editingPlan, setEditingPlan] = useState(null);
+  const [termsPlan, setTermsPlan] = useState(null);
   const [editForm, setEditForm] = useState(DEFAULT_PLAN_FORM);
   const [editSubmitting, setEditSubmitting] = useState(false);
 
@@ -372,6 +374,10 @@ function PlanDirectory({ initialSearch }) {
                       </button>
 
                       <div className="flex items-center gap-1.5">
+                        <button type="button" onClick={() => setTermsPlan(p)}
+                          className="min-h-11 rounded-lg border border-[var(--color-border)] px-2 text-xs font-semibold">
+                          {lang === "en" ? "Terms" : "Điều khoản"}
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
@@ -543,6 +549,8 @@ function PlanDirectory({ initialSearch }) {
           </div>,
           document.body
         )}
+
+      {termsPlan && <PlanTermsPanel key={termsPlan.id} plan={termsPlan} onClose={() => setTermsPlan(null)} />}
 
       {/* Modal: Chỉnh sửa gói */}
       {editingPlan &&

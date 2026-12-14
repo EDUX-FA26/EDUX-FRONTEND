@@ -114,6 +114,42 @@ export async function createSchool(payload = {}) {
   return response.data;
 }
 
+export async function assignCampusManager(schoolId, payload) {
+  return (await api.put(`/platform/schools/${schoolId}/manager`, payload)).data;
+}
+
+export async function resendCampusVerification(schoolId) {
+  return (await api.post(`/platform/schools/${schoolId}/deployment-verification`)).data;
+}
+
+export async function resendCampusConfirmationEmail(schoolId) {
+  return (await api.post(`/platform/schools/${schoolId}/deployment-verification/confirmation-email`)).data;
+}
+
+export async function editCampus(schoolId, payload) {
+  return (await api.patch(`/platform/schools/${schoolId}`, payload)).data;
+}
+
+export async function updateCampusContact(schoolId, payload) {
+  return (await api.patch(`/platform/schools/${schoolId}/contact`, payload)).data;
+}
+
+export async function getCampusAssignments(schoolId) {
+  return (await api.get(`/platform/schools/${schoolId}/assignments`)).data;
+}
+
+export async function proposeCampusPlan(schoolId, planId) {
+  return (await api.patch(`/platform/schools/${schoolId}/proposal`, { planId })).data;
+}
+
+export async function getPlanTerms(planId) {
+  return (await api.get(`/platform/plans/${planId}/terms`)).data;
+}
+
+export async function publishPlanTerms(planId, content) {
+  return (await api.post(`/platform/plans/${planId}/terms`, { content })).data;
+}
+
 export async function inviteSchoolAdmin(schoolId, email) {
   const response = await api.post(`/platform/schools/${schoolId}/invitations`, { email });
   return response.data;

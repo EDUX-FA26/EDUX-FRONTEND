@@ -46,12 +46,8 @@ export default function SchoolEmailVerificationPage() {
             </div>
             <h1 className="mt-4 text-xl font-bold text-emerald-700">Email đã được xác minh!</h1>
             <p className="mt-3 text-sm leading-6 text-slate-600">
-              Bạn có thể <strong>đóng tab này</strong> và quay lại trang đăng ký.
-              Trang thanh toán sẽ <strong>tự động cập nhật</strong> và hiển thị nút thanh toán PayOS.
+              Email đã được xác minh cho hồ sơ cũ. Hãy liên hệ Manager để nhận lời mời nếu cơ sở chưa được bàn giao qua EDUX.
             </p>
-            <div className="mt-4 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
-              💡 Trang đăng ký trường đang tự động kiểm tra trạng thái – không cần thao tác thêm!
-            </div>
           </>
         )}
         <Link to="/login" className="mt-5 inline-flex font-semibold text-orange-600 hover:text-orange-700">
