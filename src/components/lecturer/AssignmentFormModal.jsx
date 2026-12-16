@@ -2,39 +2,40 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X as XIcon, Edit3, Plus, UploadCloud, FileText, Trash2, Calendar, ShieldCheck, Sparkles, AlertCircle, Scale, CheckCircle2, Layers, Loader2 } from 'lucide-react';
 import ClassService from '../../services/class.service';
+import api from '../../config/axios.config';
 
 export const DEFAULT_RUBRIC_CONFIGS = [
     {
-        criterion_key: 'PROBLEM_ABSTRACTION',
-        criterion_name: 'Problem Abstraction & Solution Design',
+        criterion_key: 'DECOMPOSITION',
+        criterion_name: 'Decomposition',
         is_enabled: true,
         weight_percent: 20,
         display_order: 1,
     },
     {
-        criterion_key: 'IMPLEMENTATION_QUALITY',
-        criterion_name: 'Implementation & Code Quality',
+        criterion_key: 'PATTERN_RECOGNITION',
+        criterion_name: 'Pattern Recognition',
         is_enabled: true,
-        weight_percent: 30,
+        weight_percent: 20,
         display_order: 2,
     },
     {
-        criterion_key: 'CRITICAL_EVALUATION',
-        criterion_name: 'Critical Evaluation & Verification',
+        criterion_key: 'ABSTRACTION',
+        criterion_name: 'Abstraction',
         is_enabled: true,
         weight_percent: 25,
         display_order: 3,
     },
     {
-        criterion_key: 'AI_INTERACTION',
-        criterion_name: 'AI Interaction & Prompt Engineering',
+        criterion_key: 'ALGORITHMIC_THINKING',
+        criterion_name: 'Algorithmic Thinking',
         is_enabled: true,
-        weight_percent: 15,
+        weight_percent: 25,
         display_order: 4,
     },
     {
-        criterion_key: 'METACOGNITIVE_REFLECTION',
-        criterion_name: 'Metacognitive Reflection & Transparency',
+        criterion_key: 'REFLECTION',
+        criterion_name: 'Reflection',
         is_enabled: true,
         weight_percent: 10,
         display_order: 5,
@@ -56,6 +57,9 @@ export default function AssignmentFormModal({
 }) {
     const fileInputRef = useRef(null);
     const submitLockRef = useRef(false);
+    const criterionNameRefs = useRef({});
+    const [pendingFocusKey, setPendingFocusKey] = useState(null);
+    const [suggestingKey, setSuggestingKey] = useState(null);
     const [localSubmitting, setLocalSubmitting] = useState(false);
 
     const effectiveSubmitting = Boolean(isSubmitting || localSubmitting);
@@ -122,6 +126,7 @@ export default function AssignmentFormModal({
                     is_enabled: c.is_enabled !== false,
                     weight_percent: Number(c.weight_percent) || 0,
                     display_order: Number(c.display_order) || (i + 1),
+                    description: c.description || '',
                 })));
             } else {
                 setRubricConfigs(DEFAULT_RUBRIC_CONFIGS);
@@ -147,7 +152,83 @@ export default function AssignmentFormModal({
     const totalWeight = rubricConfigs
         .filter((c) => c.is_enabled)
         .reduce((sum, c) => sum + (Number(c.weight_percent) || 0), 0);
+    const hasEmptyEnabledName = rubricConfigs.some(
+        (c) => c.is_enabled !== false && !String(c.criterion_name || '').trim()
+    );
     const isWeightValid = !aiDeclarationRequired || totalWeight === 100;
+
+    useEffect(() => {
+        if (pendingFocusKey && criterionNameRefs.current[pendingFocusKey]) {
+            criterionNameRefs.current[pendingFocusKey].focus();
+            setPendingFocusKey(null);
+        }
+    }, [pendingFocusKey, rubricConfigs]);
+
+    const handleAddCriterion = () => {
+        const newKey = `CUSTOM_${Date.now()}`;
+        setRubricConfigs((prev) => [
+            ...prev,
+            {
+                criterion_key: newKey,
+                criterion_name: '',
+                is_enabled: true,
+                weight_percent: 0,
+                display_order: prev.length + 1,
+                description: '',
+            },
+        ]);
+        setPendingFocusKey(newKey);
+    };
+
+    const handleCriterionNameChange = (criterionKey, val) => {
+        setRubricConfigs((prev) =>
+            prev.map((c) => (c.criterion_key === criterionKey ? { ...c, criterion_name: val } : c))
+        );
+    };
+
+    const handleCriterionDescriptionChange = (criterionKey, val) => {
+        setRubricConfigs((prev) =>
+            prev.map((c) => (c.criterion_key === criterionKey ? { ...c, description: val } : c))
+        );
+    };
+
+    const handleAiSuggestDescription = async (crit) => {
+        const critName = String(crit?.criterion_name || '').trim();
+        if (!critName) {
+            alert('Vui lòng nhập tên tiêu chí trước khi dùng AI gợi ý!');
+            return;
+        }
+        if (suggestingKey) return;
+        setSuggestingKey(crit.criterion_key);
+        try {
+            const res = await api.post(
+                '/rubrics/suggest-description',
+                {
+                    assignmentTitle: title,
+                    assignmentDescription: description,
+                    criterionName: critName,
+                },
+                { schoolScoped: true }
+            );
+            const suggested = res?.data?.suggestedDescription || res?.data?.data?.suggestedDescription || '';
+            if (suggested) {
+                handleCriterionDescriptionChange(crit.criterion_key, suggested);
+            }
+        } catch (err) {
+            alert(err?.response?.data?.message || err?.message || 'Không thể gọi AI gợi ý tiêu chuẩn lúc này.');
+        } finally {
+            setSuggestingKey(null);
+        }
+    };
+
+    const handleDeleteCriterion = (criterionKey) => {
+        setRubricConfigs((prev) => {
+            if (prev.length <= 1) return prev;
+            return prev
+                .filter((c) => c.criterion_key !== criterionKey)
+                .map((c, idx) => ({ ...c, display_order: idx + 1 }));
+        });
+    };
 
     const handleAutoBalance = () => {
         const enabledIndices = rubricConfigs
@@ -242,6 +323,11 @@ export default function AssignmentFormModal({
 
         if (aiDeclarationRequired && totalWeight !== 100) {
             alert(`Tổng trọng số của các tiêu chí được bật phải đạt chính xác 100%! Hiện tại là ${totalWeight}%.`);
+            return;
+        }
+
+        if (aiDeclarationRequired && hasEmptyEnabledName) {
+            alert('Vui lòng nhập tên cho tất cả các tiêu chí đang được bật!');
             return;
         }
 
@@ -632,114 +718,219 @@ export default function AssignmentFormModal({
                                             Tùy chỉnh bật/tắt từng tiêu chí và phân bổ trọng số (Tổng các tiêu chí bật bắt buộc bằng 100%).
                                         </div>
                                     </div>
-                                    <button
-                                        type="button"
-                                        onClick={handleAutoBalance}
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '5px',
-                                            padding: '4px 10px',
-                                            fontSize: '11px',
-                                            fontWeight: '600',
-                                            color: '#4f46e5',
-                                            backgroundColor: '#eef2ff',
-                                            border: '1px solid #c7d2fe',
-                                            borderRadius: '6px',
-                                            cursor: 'pointer',
-                                            transition: 'all 0.15s ease',
-                                        }}
-                                        title="Tự động chia đều 100% cho các tiêu chí đang bật"
-                                    >
-                                        <Scale size={13} />
-                                        <span>Chia đều %</span>
-                                    </button>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <button
+                                            type="button"
+                                            onClick={handleAddCriterion}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '5px',
+                                                padding: '4px 10px',
+                                                fontSize: '11px',
+                                                fontWeight: '600',
+                                                color: '#059669',
+                                                backgroundColor: '#ecfdf5',
+                                                border: '1px solid #a7f3d0',
+                                                borderRadius: '6px',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.15s ease',
+                                            }}
+                                            title="Thêm tiêu chí đánh giá mới"
+                                        >
+                                            <Plus size={13} />
+                                            <span>+ Thêm tiêu chí</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={handleAutoBalance}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '5px',
+                                                padding: '4px 10px',
+                                                fontSize: '11px',
+                                                fontWeight: '600',
+                                                color: '#4f46e5',
+                                                backgroundColor: '#eef2ff',
+                                                border: '1px solid #c7d2fe',
+                                                borderRadius: '6px',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.15s ease',
+                                            }}
+                                            title="Tự động chia đều 100% cho các tiêu chí đang bật"
+                                        >
+                                            <Scale size={13} />
+                                            <span>Chia đều %</span>
+                                        </button>
+                                    </div>
                                 </div>
 
                                 {/* Criteria Rows */}
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                                     {rubricConfigs.map((crit, idx) => {
                                         const isEnabled = crit.is_enabled !== false;
+                                        const isNameEmpty = isEnabled && !String(crit.criterion_name || '').trim();
+                                        const isSuggesting = suggestingKey === crit.criterion_key;
                                         return (
                                             <div
                                                 key={crit.criterion_key}
                                                 style={{
                                                     display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'space-between',
-                                                    padding: '8px 12px',
+                                                    flexDirection: 'column',
+                                                    gap: '8px',
+                                                    padding: '10px 12px',
                                                     backgroundColor: isEnabled ? '#ffffff' : '#f8fafc',
-                                                    border: `1px solid ${isEnabled ? '#e2e8f0' : '#f1f5f9'}`,
+                                                    border: `1px solid ${isNameEmpty ? '#fca5a5' : isEnabled ? '#e2e8f0' : '#f1f5f9'}`,
                                                     borderRadius: '8px',
-                                                    opacity: isEnabled ? 1 : 0.55,
+                                                    opacity: isEnabled ? 1 : 0.65,
                                                     transition: 'all 0.2s ease',
                                                 }}
                                             >
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
-                                                    <input
-                                                        type="checkbox"
-                                                        id={`rubric-enable-${crit.criterion_key}`}
-                                                        checked={isEnabled}
-                                                        onChange={() => handleToggleCriterion(crit.criterion_key)}
-                                                        style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#4f46e5' }}
-                                                    />
-                                                    <label
-                                                        htmlFor={`rubric-enable-${crit.criterion_key}`}
-                                                        style={{
-                                                            fontSize: '12px',
-                                                            fontWeight: isEnabled ? '600' : '400',
-                                                            color: isEnabled ? '#1e293b' : '#94a3b8',
-                                                            cursor: 'pointer',
-                                                            userSelect: 'none',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            gap: '6px',
-                                                        }}
-                                                    >
-                                                        <span style={{ color: '#6366f1', fontWeight: '700', fontSize: '11px' }}>#{idx + 1}</span>
-                                                        <span>{crit.criterion_name}</span>
-                                                    </label>
-                                                </div>
-
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
                                                         <input
-                                                            type="number"
-                                                            min="0"
-                                                            max="100"
-                                                            step="1"
-                                                            disabled={!isEnabled}
-                                                            value={isEnabled ? crit.weight_percent : 0}
-                                                            onChange={(e) => handleWeightChange(crit.criterion_key, e.target.value)}
+                                                            type="checkbox"
+                                                            id={`rubric-enable-${crit.criterion_key}`}
+                                                            checked={isEnabled}
+                                                            onChange={() => handleToggleCriterion(crit.criterion_key)}
+                                                            style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#4f46e5', flexShrink: 0 }}
+                                                        />
+                                                        <span style={{ color: '#6366f1', fontWeight: '700', fontSize: '11px', flexShrink: 0 }}>#{idx + 1}</span>
+                                                        <input
+                                                            ref={(el) => {
+                                                                if (el) criterionNameRefs.current[crit.criterion_key] = el;
+                                                                else delete criterionNameRefs.current[crit.criterion_key];
+                                                            }}
+                                                            type="text"
+                                                            value={crit.criterion_name || ''}
+                                                            onChange={(e) => handleCriterionNameChange(crit.criterion_key, e.target.value)}
+                                                            placeholder="Nhập tên tiêu chí mới..."
                                                             style={{
-                                                                width: '64px',
-                                                                padding: '4px 22px 4px 8px',
-                                                                textAlign: 'right',
+                                                                flex: 1,
+                                                                minWidth: 0,
                                                                 fontSize: '12px',
-                                                                fontWeight: '700',
-                                                                fontFamily: 'monospace',
-                                                                color: isEnabled ? '#0f172a' : '#94a3b8',
-                                                                backgroundColor: isEnabled ? '#ffffff' : '#f1f5f9',
-                                                                border: `1px solid ${isEnabled ? '#cbd5e1' : '#e2e8f0'}`,
+                                                                fontWeight: isEnabled ? '600' : '400',
+                                                                color: isEnabled ? '#1e293b' : '#94a3b8',
+                                                                backgroundColor: isEnabled ? '#f8fafc' : 'transparent',
+                                                                border: `1px solid ${isNameEmpty ? '#f87171' : '#e2e8f0'}`,
                                                                 borderRadius: '6px',
+                                                                padding: '4px 8px',
                                                                 outline: 'none',
-                                                                cursor: isEnabled ? 'text' : 'not-allowed',
                                                             }}
                                                         />
-                                                        <span
+                                                    </div>
+
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                                                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                max="100"
+                                                                step="1"
+                                                                disabled={!isEnabled}
+                                                                value={isEnabled ? crit.weight_percent : 0}
+                                                                onChange={(e) => handleWeightChange(crit.criterion_key, e.target.value)}
+                                                                style={{
+                                                                    width: '64px',
+                                                                    padding: '4px 22px 4px 8px',
+                                                                    textAlign: 'right',
+                                                                    fontSize: '12px',
+                                                                    fontWeight: '700',
+                                                                    fontFamily: 'monospace',
+                                                                    color: isEnabled ? '#0f172a' : '#94a3b8',
+                                                                    backgroundColor: isEnabled ? '#ffffff' : '#f1f5f9',
+                                                                    border: `1px solid ${isEnabled ? '#cbd5e1' : '#e2e8f0'}`,
+                                                                    borderRadius: '6px',
+                                                                    outline: 'none',
+                                                                    cursor: isEnabled ? 'text' : 'not-allowed',
+                                                                }}
+                                                            />
+                                                            <span
+                                                                style={{
+                                                                    position: 'absolute',
+                                                                    right: '7px',
+                                                                    fontSize: '11px',
+                                                                    fontWeight: '600',
+                                                                    color: isEnabled ? '#64748b' : '#cbd5e1',
+                                                                    pointerEvents: 'none',
+                                                                }}
+                                                            >
+                                                                %
+                                                            </span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            disabled={rubricConfigs.length <= 1}
+                                                            onClick={() => handleDeleteCriterion(crit.criterion_key)}
+                                                            title={rubricConfigs.length <= 1 ? 'Phải giữ lại ít nhất 1 tiêu chí' : 'Xóa tiêu chí này'}
                                                             style={{
-                                                                position: 'absolute',
-                                                                right: '7px',
-                                                                fontSize: '11px',
-                                                                fontWeight: '600',
-                                                                color: isEnabled ? '#64748b' : '#cbd5e1',
-                                                                pointerEvents: 'none',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                                padding: '5px',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid transparent',
+                                                                backgroundColor: 'transparent',
+                                                                color: rubricConfigs.length <= 1 ? '#cbd5e1' : '#ef4444',
+                                                                cursor: rubricConfigs.length <= 1 ? 'not-allowed' : 'pointer',
                                                             }}
                                                         >
-                                                            %
-                                                        </span>
+                                                            <Trash2 size={14} />
+                                                        </button>
                                                     </div>
                                                 </div>
+
+                                                {/* Mô tả / Tiêu chuẩn chấm + nút AI gợi ý */}
+                                                {isEnabled && (
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '26px' }}>
+                                                        <input
+                                                            type="text"
+                                                            value={crit.description || ''}
+                                                            onChange={(e) => handleCriterionDescriptionChange(crit.criterion_key, e.target.value)}
+                                                            placeholder="Mô tả tiêu chuẩn đạt điểm tối đa (hoặc bấm AI gợi ý)..."
+                                                            style={{
+                                                                flex: 1,
+                                                                minWidth: 0,
+                                                                fontSize: '11px',
+                                                                color: '#475569',
+                                                                backgroundColor: '#f8fafc',
+                                                                border: '1px solid #e2e8f0',
+                                                                borderRadius: '6px',
+                                                                padding: '4px 8px',
+                                                                outline: 'none',
+                                                            }}
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            disabled={Boolean(suggestingKey) || !String(crit.criterion_name || '').trim()}
+                                                            onClick={() => handleAiSuggestDescription(crit)}
+                                                            title="Dùng AI gợi ý mô tả tiêu chuẩn chấm điểm bám sát đề bài"
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                                padding: '4px 9px',
+                                                                fontSize: '11px',
+                                                                fontWeight: '600',
+                                                                color: '#6d28d9',
+                                                                backgroundColor: '#f5f3ff',
+                                                                border: '1px solid #ddd6fe',
+                                                                borderRadius: '6px',
+                                                                cursor: (Boolean(suggestingKey) || !String(crit.criterion_name || '').trim()) ? 'not-allowed' : 'pointer',
+                                                                opacity: (Boolean(suggestingKey) || !String(crit.criterion_name || '').trim()) ? 0.55 : 1,
+                                                                flexShrink: 0,
+                                                            }}
+                                                        >
+                                                            {isSuggesting ? (
+                                                                <Loader2 size={12} className="animate-spin" />
+                                                            ) : (
+                                                                <Sparkles size={12} />
+                                                            )}
+                                                            <span>{isSuggesting ? 'Đang gợi ý...' : 'AI gợi ý'}</span>
+                                                        </button>
+                                                    </div>
+                                                )}
                                             </div>
                                         );
                                     })}
@@ -756,15 +947,20 @@ export default function AssignmentFormModal({
                                         gap: '8px',
                                         fontSize: '12px',
                                         fontWeight: '600',
-                                        backgroundColor: totalWeight === 100 ? '#f0fdf4' : '#fef2f2',
-                                        border: `1px solid ${totalWeight === 100 ? '#bbf7d0' : '#fecaca'}`,
-                                        color: totalWeight === 100 ? '#166534' : '#991b1b',
+                                        backgroundColor: totalWeight === 100 && !hasEmptyEnabledName ? '#f0fdf4' : '#fef2f2',
+                                        border: `1px solid ${totalWeight === 100 && !hasEmptyEnabledName ? '#bbf7d0' : '#fecaca'}`,
+                                        color: totalWeight === 100 && !hasEmptyEnabledName ? '#166534' : '#991b1b',
                                     }}
                                 >
-                                    {totalWeight === 100 ? (
+                                    {totalWeight === 100 && !hasEmptyEnabledName ? (
                                         <>
                                             <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
                                             <span>Tổng trọng số hiện tại: <strong>100% / 100%</strong> (Trạng thái: Hợp lệ ✔️)</span>
+                                        </>
+                                    ) : hasEmptyEnabledName ? (
+                                        <>
+                                            <AlertCircle size={16} className="text-rose-600 shrink-0" />
+                                            <span>Có tiêu chí đang bật bị để trống tên. Vui lòng nhập tên tiêu chí!</span>
                                         </>
                                     ) : (
                                         <>

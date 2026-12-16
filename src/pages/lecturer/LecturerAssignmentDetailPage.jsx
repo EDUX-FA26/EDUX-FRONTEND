@@ -923,20 +923,51 @@ export default function LecturerAssignmentDetailPage() {
 
                                                     <td style={{ padding: '8px' }}>
                                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                                                            {files && files.length > 0 ? files.map(file => (
-                                                                <div key={file.id} style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                                                    <FileIcon size={12} style={{ color: 'var(--color-primary)' }} />
-                                                                    <a
-                                                                        href="#"
-                                                                        style={{ fontSize: '11px', color: 'var(--color-primary)', textDecoration: 'none', fontWeight: '500' }}
-                                                                        onClick={(e) => { e.preventDefault(); handleDownloadFile(sub.id, file.id); }}
-                                                                    >
-                                                                        {file.name}
-                                                                    </a>
-                                                                </div>
-                                                            )) : (
-                                                                <span style={{ fontSize: '11px', color: 'var(--color-ink-muted)' }}>-</span>
-                                                            )}
+                                                            {(() => {
+                                                                if (!files || files.length === 0) {
+                                                                    return <span style={{ fontSize: '11px', color: 'var(--color-ink-muted)' }}>-</span>;
+                                                                }
+                                                                const primaryFile = files[0];
+                                                                const displayFileName =
+                                                                    primaryFile.original_name ||
+                                                                    primaryFile.name ||
+                                                                    primaryFile.file_name ||
+                                                                    sub.original_file_name ||
+                                                                    'Submission_Package.zip';
+                                                                const verBadge =
+                                                                    primaryFile.version_number ||
+                                                                    (sub.latest_version_no ? `v${sub.latest_version_no}` : null);
+                                                                const filesCount =
+                                                                    primaryFile.valid_files_count ||
+                                                                    (files.length > 1 ? files.length : null);
+
+                                                                return (
+                                                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                                            <FileIcon size={12} style={{ color: 'var(--color-primary)', flexShrink: 0 }} />
+                                                                            <a
+                                                                                href="#"
+                                                                                style={{ fontSize: '11px', color: 'var(--color-primary)', textDecoration: 'none', fontWeight: '500' }}
+                                                                                onClick={(e) => { e.preventDefault(); handleDownloadFile(sub.id, primaryFile.id); }}
+                                                                            >
+                                                                                {displayFileName}
+                                                                            </a>
+                                                                        </div>
+                                                                        {(verBadge || filesCount) && (
+                                                                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10px', color: '#64748b' }}>
+                                                                                {verBadge && (
+                                                                                    <span style={{ backgroundColor: '#eef2ff', color: '#4f46e5', padding: '1px 6px', borderRadius: '4px', fontWeight: '700' }}>
+                                                                                        {verBadge} (Final)
+                                                                                    </span>
+                                                                                )}
+                                                                                {filesCount && (
+                                                                                    <span>• {filesCount} files</span>
+                                                                                )}
+                                                                            </div>
+                                                                        )}
+                                                                    </div>
+                                                                );
+                                                            })()}
                                                             {/* Ẩn dòng JSON thô Note: {"declarations":...; chỉ hiển thị nếu là text note thuần tuý */}
                                                             {sub.latest_note && !sub.latest_note.includes('"declarations"') && !sub.latest_note.trim().startsWith('{') && (
                                                                 <div style={{ fontSize: '10px', color: 'var(--color-ink-soft)', fontStyle: 'italic', marginTop: '4px', maxWidth: '200px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>

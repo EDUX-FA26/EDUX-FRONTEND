@@ -6,6 +6,7 @@ import { formatDateDMY } from '../../helper/dateFormat';
 import StudentAssignmentFlow, {
   INITIAL_DECLARATIONS
 } from '../../components/student/StudentAssignmentFlow';
+import StudentVersionSmashPanel from '../../components/version-smash/StudentVersionSmashPanel';
 import { normalizeAuditData } from '../../helper/aiAuditHelper';
 
 export default function StudentAssignmentDetailPage() {
@@ -362,6 +363,15 @@ export default function StudentAssignmentDetailPage() {
             onSaveDraftDeclarations={handleSaveDraftDeclarations}
             onSupplementDeclarations={handleSupplementDeclarations}
             onRunSanityCheck={handleRunSanityCheck}
+            rightColumnExtra={
+                <StudentVersionSmashPanel
+                    assignmentId={id}
+                    deadlineRaw={formattedAssignment?.deadlineRaw}
+                    isGraded={String(formattedSubmission?.status || '').toLowerCase() === 'graded'}
+                    refreshKey={`${formattedSubmission?.version || 0}-${formattedSubmission?.submittedAt || ''}`}
+                    onVersionSynced={fetchDetail}
+                />
+            }
         />
     );
 }

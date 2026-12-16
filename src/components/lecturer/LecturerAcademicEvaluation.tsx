@@ -161,99 +161,99 @@ export const PRESET_CRITERIA_META: Record<string, any> = {
   decomposition: {
     key: 'decomposition' as const,
     apiKey: 'DECOMPOSITION',
-    name: 'Problem Abstraction & Solution Design',
-    viName: 'Phân rã bài toán',
+    name: 'Decomposition',
+    viName: 'Phân rã vấn đề',
     color: 'bg-blue-500',
     borderColor: 'border-blue-200',
     textColor: 'text-blue-700',
     focusRing: 'focus:ring-blue-400',
     activeBg: 'bg-blue-600',
-    desc: 'Phân chia luồng xử lý thành các bước rõ ràng (validation, fetch inventory, trừ kho, tính tiền, lưu order).',
+    desc: 'Phân chia bài toán phức tạp thành các module, hàm hoặc thành phần nhỏ rõ ràng, dễ quản lý.',
   },
   pattern_recognition: {
     key: 'pattern_recognition' as const,
     altKey: 'pattern',
     apiKey: 'PATTERN_RECOGNITION',
-    name: 'Implementation & Code Quality',
-    viName: 'Nhận diện mẫu kiến trúc',
+    name: 'Pattern Recognition',
+    viName: 'Nhận diện mẫu & Cấu trúc',
     color: 'bg-indigo-500',
     borderColor: 'border-indigo-200',
     textColor: 'text-indigo-700',
     focusRing: 'focus:ring-indigo-400',
     activeBg: 'bg-indigo-600',
-    desc: 'Áp dụng đúng các mẫu thiết kế (Spring Service/Repository, Transaction, Map lookup phòng tránh N+1 Query).',
+    desc: 'Nhận diện cấu trúc lặp lại, mẫu thiết kế (Design Pattern) và tái sử dụng giải pháp phù hợp.',
   },
   abstraction: {
     key: 'abstraction' as const,
     apiKey: 'ABSTRACTION',
-    name: 'Critical Evaluation & Verification',
-    viName: 'Trừu tượng hóa & DTO/Entity',
+    name: 'Abstraction',
+    viName: 'Trừu tượng hóa & Thiết kế giải pháp',
     color: 'bg-cyan-500',
     borderColor: 'border-cyan-200',
     textColor: 'text-cyan-700',
     focusRing: 'focus:ring-cyan-400',
     activeBg: 'bg-cyan-600',
-    desc: 'Mô hình hóa dữ liệu, tách biệt DTO Request/Response và Entity database, đóng gói dữ liệu phù hợp.',
+    desc: 'Mô hình hóa dữ liệu, tách biệt giao diện/hợp đồng (Interface/DTO/Entity) và che giấu chi tiết dư thừa.',
   },
   algorithmic_thinking: {
     key: 'algorithmic_thinking' as const,
     altKey: 'algorithmic',
     apiKey: 'ALGORITHMIC_THINKING',
-    name: 'AI Interaction & Prompt Engineering',
-    viName: 'Tư duy thuật toán & Logic nghiệp vụ',
+    name: 'Algorithmic Thinking',
+    viName: 'Tư duy thuật toán & Triển khai',
     color: 'bg-emerald-500',
     borderColor: 'border-emerald-200',
     textColor: 'text-emerald-700',
     focusRing: 'focus:ring-emerald-400',
     activeBg: 'bg-emerald-600',
-    desc: 'Tính đúng đắn của logic tính toán, thứ tự công thức (VAT, trừ discount), tính toán tiền tệ BigDecimal chuẩn xác.',
+    desc: 'Xây dựng thuật toán từng bước, luồng xử lý logic chính xác, hiệu quả và xử lý ngoại lệ.',
   },
   reflection: {
     key: 'reflection' as const,
     apiKey: 'REFLECTION',
-    name: 'Metacognitive Reflection & Transparency',
-    viName: 'Đánh giá & Kiểm thử biên',
+    name: 'Reflection',
+    viName: 'Tự đánh giá, Kiểm chứng & Phản tư',
     color: 'bg-purple-500',
     borderColor: 'border-purple-200',
     textColor: 'text-purple-700',
     focusRing: 'focus:ring-purple-400',
     activeBg: 'bg-purple-600',
-    desc: 'Kiểm soát các trường hợp ngoại lệ (Edge cases: số lượng âm, discount > subtotal, null/rỗng) và phản tư làm chủ AI.',
+    desc: 'Tự đánh giá, kiểm thử ca biên (edge cases), kiểm chứng kết quả và phản tư quá trình giải quyết vấn đề.',
   },
 };
 
 export const RUBRIC_CRITERIA_LIST = [
   {
     ...PRESET_CRITERIA_META.decomposition,
-    criterion_key: 'PROBLEM_ABSTRACTION',
+    criterion_key: 'DECOMPOSITION',
     max: 2.0,
     weight_percent: 20,
     pills: [0, 0.5, 1.0, 1.5, 1.8, 2.0],
   },
   {
     ...PRESET_CRITERIA_META.pattern_recognition,
-    criterion_key: 'IMPLEMENTATION_QUALITY',
-    max: 3.0,
-    weight_percent: 30,
-    pills: [0, 0.8, 1.5, 2.2, 2.7, 3.0],
+    criterion_key: 'PATTERN_RECOGNITION',
+    max: 2.0,
+    weight_percent: 20,
+    pills: [0, 0.5, 1.0, 1.5, 1.8, 2.0],
   },
   {
     ...PRESET_CRITERIA_META.abstraction,
-    criterion_key: 'CRITICAL_EVALUATION',
+    criterion_key: 'ABSTRACTION',
     max: 2.5,
     weight_percent: 25,
     pills: [0, 0.6, 1.2, 1.8, 2.2, 2.5],
   },
   {
     ...PRESET_CRITERIA_META.algorithmic_thinking,
-    criterion_key: 'AI_INTERACTION',
-    max: 1.5,
-    weight_percent: 15,
-    pills: [0, 0.4, 0.8, 1.1, 1.3, 1.5],
+    criterion_key: 'ALGORITHMIC_THINKING',
+    max: 2.5,
+    weight_percent: 25,
+    pills: [0, 0.6, 1.2, 1.8, 2.2, 2.5],
   },
   {
     ...PRESET_CRITERIA_META.reflection,
-    criterion_key: 'METACOGNITIVE_REFLECTION',
+    criterion_key: 'REFLECTION',
     max: 1.0,
     weight_percent: 10,
     pills: [0, 0.2, 0.5, 0.7, 0.9, 1.0],
@@ -1033,55 +1033,13 @@ export default function LecturerAcademicEvaluation({
     }
 
     if (Array.isArray(rawConfigs) && rawConfigs.length > 0) {
-      let enabled = rawConfigs.filter((c: any) => c.is_enabled !== false && Number(c.weight_percent || c.max_score || 0) > 0);
-
-      // Nếu bài tập KHÔNG yêu cầu AI hoặc sinh viên cam kết Zero-AI: Tự động loại bỏ tiêu chí AI và quy đổi lại tỷ lệ tiêu chí chuyên môn về đúng tổng 10.0
-      if (!isAiRequired || isZeroAi) {
-        const isAiSpecific = (c: any) => {
-          const key = String(c.criterion_key || c.key || '').toUpperCase();
-          const name = String(c.criterion_name || c.criteria || c.name || '').toLowerCase();
-          const aiKeys = [
-            'AI_INTERACTION', 'AI_USAGE', 'AI_AUDIT', 'AI_AUDIT_LOG',
-            'METACOGNITIVE_REFLECTION', 'PROMPT_ENGINEERING', 'CRITICAL_EVALUATION_OF_AI', 'AI_COMPLIANCE'
-          ];
-          if (aiKeys.includes(key)) return true;
-          if (key.includes('AI_') || key.includes('_AI') || key === 'AI') return true;
-          if (name.includes('ai interaction') || name.includes('prompt engineering') ||
-              name.includes('critical evaluation of ai') || name.includes('khai báo ai') ||
-              name.includes('sử dụng ai') || name.includes('ai audit') ||
-              name.includes('ai transparency') || name.includes('metacognitive reflection')) {
-            return true;
-          }
-          return false;
-        };
-
-        const nonAi = enabled.filter((c: any) => !isAiSpecific(c));
-        if (nonAi.length > 0) {
-          const sumWeight = nonAi.reduce((acc: number, c: any) => acc + (Number(c.weight_percent) || (c.max_score ? Number(c.max_score * 10) : 20)), 0);
-          let runningWeight = 0;
-          enabled = nonAi.map((c: any, idx: number) => {
-            const rawWeight = Number(c.weight_percent) || (c.max_score ? Number(c.max_score * 10) : 20);
-            let rescaledWeight: number;
-            if (idx === nonAi.length - 1) {
-              rescaledWeight = Number((100 - runningWeight).toFixed(1));
-            } else {
-              rescaledWeight = sumWeight > 0 ? Number(((rawWeight / sumWeight) * 100).toFixed(1)) : Number((100 / nonAi.length).toFixed(1));
-              runningWeight += rescaledWeight;
-            }
-            const rescaledMax = Number(((rescaledWeight / 100) * 10).toFixed(2));
-            return {
-              ...c,
-              weight_percent: rescaledWeight,
-              max_score: rescaledMax,
-            };
-          });
-        }
-      }
+      const enabled = rawConfigs.filter((c: any) => c.is_enabled !== false && Number(c.weight_percent || c.max_score || 0) > 0);
 
       if (enabled.length > 0) {
-        return enabled.map((c: any) => {
-          const mappedKey = CANONICAL_RUBRIC_MAP[c.criterion_key] || 'decomposition';
-          const preset = PRESET_CRITERIA_META[mappedKey] || PRESET_CRITERIA_META.decomposition;
+        return enabled.map((c: any, idx: number) => {
+          const mappedKey = CANONICAL_RUBRIC_MAP[c.criterion_key];
+          const resolvedKey = mappedKey || String(c.criterion_key || `custom_${idx}`).toLowerCase();
+          const preset = (mappedKey && PRESET_CRITERIA_META[mappedKey]) || PRESET_CRITERIA_META.decomposition;
           const weight = Number(c.weight_percent) || (c.max_score ? Number((c.max_score * 10).toFixed(0)) : 20);
           const maxVal = typeof c.max_score === 'number' ? c.max_score : Number((weight / 10).toFixed(2));
           const p1 = 0;
@@ -1091,11 +1049,16 @@ export default function LecturerAcademicEvaluation({
           const p5 = Number((maxVal * 0.9).toFixed(1));
           const p6 = maxVal;
           const pills = Array.from(new Set([p1, p2, p3, p4, p5, p6])).sort((a, b) => a - b);
+          const displayName = c.criterion_name || c.criteria || preset.name;
 
           return {
             ...preset,
+            key: resolvedKey,
+            altKey: mappedKey ? preset.altKey : undefined,
+            apiKey: c.criterion_key || preset.apiKey,
             criterion_key: c.criterion_key,
-            name: c.criterion_name || c.criteria || preset.name,
+            name: displayName,
+            viName: displayName,
             max: maxVal,
             weight_percent: weight,
             pills,
@@ -1104,37 +1067,8 @@ export default function LecturerAcademicEvaluation({
       }
     }
 
-    if (!isAiRequired || isZeroAi) {
-      return [
-        {
-          ...PRESET_CRITERIA_META.decomposition,
-          criterion_key: 'PROBLEM_ABSTRACTION',
-          name: 'Problem Abstraction & Solution Design',
-          max: 3.0,
-          weight_percent: 30,
-          pills: [0, 0.8, 1.5, 2.3, 2.7, 3.0],
-        },
-        {
-          ...PRESET_CRITERIA_META.pattern_recognition,
-          criterion_key: 'IMPLEMENTATION_QUALITY',
-          name: 'Implementation & Code Quality',
-          max: 4.0,
-          weight_percent: 40,
-          pills: [0, 1.0, 2.0, 3.0, 3.6, 4.0],
-        },
-        {
-          ...PRESET_CRITERIA_META.abstraction,
-          criterion_key: 'CRITICAL_EVALUATION',
-          name: 'Critical Evaluation & Verification',
-          max: 3.0,
-          weight_percent: 30,
-          pills: [0, 0.8, 1.5, 2.3, 2.7, 3.0],
-        },
-      ];
-    }
-
     return RUBRIC_CRITERIA_LIST;
-  }, [rubricConfigs, courseInfo, auditData, savedEvaluation, isAiRequired, isZeroAi]);
+  }, [rubricConfigs, courseInfo, auditData, savedEvaluation]);
 
   // Calculate Total Score (Thang 10 điểm học thuật chuyên môn: Tổng các tiêu chí đang bật, khóa trần [0, 10.0])
   const totalScore = Math.min(
@@ -1171,10 +1105,6 @@ export default function LecturerAcademicEvaluation({
       if (key === 'pattern') updated.pattern_recognition = validVal;
       if (key === 'algorithmic_thinking') updated.algorithmic = validVal;
       if (key === 'algorithmic') updated.algorithmic_thinking = validVal;
-      if (isZeroAi) {
-        updated.ai_interaction = 0;
-        updated.reflection = 0;
-      }
       return updated;
     });
   };
@@ -1220,12 +1150,6 @@ export default function LecturerAcademicEvaluation({
       if (!hasInitialGrade) {
         if (savedEvaluation.rubric_scores) {
           const hyd = { ...savedEvaluation.rubric_scores };
-          if (isZeroAi) {
-            hyd.ai_interaction = 0;
-            hyd.reflection = 0;
-            hyd.algorithmic_thinking = 0;
-            hyd.algorithmic = 0;
-          }
           setScores((prev) => ({ ...prev, ...hyd }));
         } else if (Array.isArray(savedEvaluation.grading_breakdown)) {
           const newSc: RubricScores = { ...scores };
@@ -1236,12 +1160,6 @@ export default function LecturerAcademicEvaluation({
             newSc[String(item.criterion_key).toLowerCase()] = val;
             newSc[String(item.criterion_key).toUpperCase()] = val;
           });
-          if (isZeroAi) {
-            newSc.ai_interaction = 0;
-            newSc.reflection = 0;
-            newSc.algorithmic_thinking = 0;
-            newSc.algorithmic = 0;
-          }
           setScores(newSc);
         }
       }
@@ -1340,13 +1258,6 @@ export default function LecturerAcademicEvaluation({
         // Merge lý do rubric_reasonings
         if (aiData.rubric_reasonings) {
           Object.assign(newReasons, aiData.rubric_reasonings);
-        }
-
-        if (isZeroAi) {
-          newScores.ai_interaction = 0;
-          newScores.reflection = 0;
-          newScores.algorithmic_thinking = 0;
-          newScores.algorithmic = 0;
         }
 
         // Cập nhật state điểm và giải trình
