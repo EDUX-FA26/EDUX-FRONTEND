@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, GitCompare, ClipboardCheck } from 'lucide-react';
+import LecturerVersionDiffViewer from '../../components/version-smash/LecturerVersionDiffViewer';
 import LecturerAcademicEvaluation, {
   StudentInfo,
   CourseClassInfo,
@@ -23,6 +24,7 @@ import { normalizeAuditData } from '../../helper/aiAuditHelper';
 
 export default function LecturerGradingPage() {
   const { assignmentId, submissionId } = useParams();
+  const [activeTab, setActiveTab] = useState<'grading' | 'versions'>('grading');
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -732,29 +734,62 @@ export default function LecturerGradingPage() {
 
   return (
     <div className="flex-1 min-h-0 flex flex-col h-full w-full max-w-full min-w-0 overflow-hidden overflow-x-hidden m-0 p-0">
-      <LecturerAcademicEvaluation
-        submissionId={submissionId}
-        student={studentInfo}
-        courseInfo={courseInfo}
-        rubricConfigs={(courseInfo as any)?.rubric_configs || (courseInfo as any)?.rubricConfigs}
-        submissionFile={submissionFile}
-        file={currentFile}
-        aiDeclarations={aiDeclarations}
-        auditData={auditRawData}
-        noAiUsed={noAiUsed}
-        noAiNote={noAiNote}
-        topics={topics}
-        isLoadingTopics={isLoadingTopics}
-        hasCourseTopics={(courseInfo as any)?.has_course_topics}
-        savedEvaluation={savedAiEvaluation}
-        initialRubrics={initialScores}
-        hasInitialGrade={hasInitialGrade}
-        initialFeedback={initialFeedback}
-        onBack={handleBack}
-        onSaveDraft={handleSaveDraft}
-        onPublishGrade={handlePublishGrade}
-        onRequestResubmit={handleRequestResubmit}
-      />
+      <div className="flex items-center gap-2 px-4 py-2 bg-white border-b border-slate-200 shrink-0">
+        <button
+          type="button"
+          onClick={() => setActiveTab('grading')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            activeTab === 'grading'
+              ? 'bg-indigo-600 text-white'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          <ClipboardCheck size={14} />
+          <span>Đánh giá & Chấm điểm AI</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('versions')}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+            activeTab === 'versions'
+              ? 'bg-indigo-600 text-white'
+              : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          <GitCompare size={14} />
+          <span>Lịch sử Phiên bản & Diff Viewer</span>
+        </button>
+      </div>
+
+      {activeTab === 'versions' ? (
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 bg-slate-50">
+          <LecturerVersionDiffViewer submissionId={submissionId} />
+        </div>
+      ) : (
+        <LecturerAcademicEvaluation
+          submissionId={submissionId}
+          student={studentInfo}
+          courseInfo={courseInfo}
+          rubricConfigs={(courseInfo as any)?.rubric_configs || (courseInfo as any)?.rubricConfigs}
+          submissionFile={submissionFile}
+          file={currentFile}
+          aiDeclarations={aiDeclarations}
+          auditData={auditRawData}
+          noAiUsed={noAiUsed}
+          noAiNote={noAiNote}
+          topics={topics}
+          isLoadingTopics={isLoadingTopics}
+          hasCourseTopics={(courseInfo as any)?.has_course_topics}
+          savedEvaluation={savedAiEvaluation}
+          initialRubrics={initialScores}
+          hasInitialGrade={hasInitialGrade}
+          initialFeedback={initialFeedback}
+          onBack={handleBack}
+          onSaveDraft={handleSaveDraft}
+          onPublishGrade={handlePublishGrade}
+          onRequestResubmit={handleRequestResubmit}
+        />
+      )}
     </div>
   );
 }
