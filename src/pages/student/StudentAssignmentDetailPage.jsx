@@ -353,25 +353,25 @@ export default function StudentAssignmentDetailPage() {
     }
 
     return (
-        <>
-            <StudentAssignmentFlow
-                initialAssignment={formattedAssignment}
-                initialSubmission={formattedSubmission}
-                onBackToCourse={handleBackToCourse}
-                onSubmitApiHandler={handleApiSubmit}
-                onSaveDraftFile={handleSaveDraftFile}
-                onRemoveDraftFile={handleRemoveDraftFile}
-                onSaveDraftDeclarations={handleSaveDraftDeclarations}
-                onSupplementDeclarations={handleSupplementDeclarations}
-                onRunSanityCheck={handleRunSanityCheck}
-            />
-            <StudentVersionSmashPanel
-                assignmentId={id}
-                deadlineRaw={formattedAssignment?.deadlineRaw}
-                isGraded={String(formattedSubmission?.status || '').toLowerCase() === 'graded'}
-                refreshKey={`${formattedSubmission?.version || 0}-${formattedSubmission?.submittedAt || ''}`}
-                onVersionSynced={fetchDetail}
-            />
-        </>
+        <StudentAssignmentFlow
+            initialAssignment={formattedAssignment}
+            initialSubmission={formattedSubmission}
+            onBackToCourse={handleBackToCourse}
+            onSubmitApiHandler={handleApiSubmit}
+            onSaveDraftFile={handleSaveDraftFile}
+            onRemoveDraftFile={handleRemoveDraftFile}
+            onSaveDraftDeclarations={handleSaveDraftDeclarations}
+            onSupplementDeclarations={handleSupplementDeclarations}
+            onRunSanityCheck={handleRunSanityCheck}
+            rightColumnExtra={
+                <StudentVersionSmashPanel
+                    assignmentId={id}
+                    deadlineRaw={formattedAssignment?.deadlineRaw}
+                    isGraded={String(formattedSubmission?.status || '').toLowerCase() === 'graded'}
+                    refreshKey={`${formattedSubmission?.version || 0}-${formattedSubmission?.submittedAt || ''}`}
+                    onVersionSynced={fetchDetail}
+                />
+            }
+        />
     );
 }

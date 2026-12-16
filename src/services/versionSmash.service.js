@@ -46,9 +46,10 @@ const VersionSmashService = {
         return res.data;
     },
 
-    async getSideBySideFileDiff(baseId, targetId, filePath) {
+    async getSideBySideFileDiff(baseId, targetId, filePath, previousPath = null) {
         const params = { targetId, filePath };
         if (baseId) params.baseId = baseId;
+        if (previousPath) params.previousPath = previousPath;
         const res = await api.get('/versions/diff/file', {
             params,
             schoolScoped: true,
