@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X as XIcon, Edit3, Plus, UploadCloud, FileText, Trash2, Calendar, ShieldCheck, Sparkles, AlertCircle, Scale, CheckCircle2, Layers, Loader2 } from 'lucide-react';
 import ClassService from '../../services/class.service';
+import api from '../../config/axios.config';
 
 export const DEFAULT_RUBRIC_CONFIGS = [
     {
@@ -58,6 +59,7 @@ export default function AssignmentFormModal({
     const submitLockRef = useRef(false);
     const criterionNameRefs = useRef({});
     const [pendingFocusKey, setPendingFocusKey] = useState(null);
+    const [suggestingKey, setSuggestingKey] = useState(null);
     const [localSubmitting, setLocalSubmitting] = useState(false);
 
     const effectiveSubmitting = Boolean(isSubmitting || localSubmitting);
@@ -124,6 +126,7 @@ export default function AssignmentFormModal({
                     is_enabled: c.is_enabled !== false,
                     weight_percent: Number(c.weight_percent) || 0,
                     display_order: Number(c.display_order) || (i + 1),
+                    description: c.description || '',
                 })));
             } else {
                 setRubricConfigs(DEFAULT_RUBRIC_CONFIGS);
@@ -171,6 +174,7 @@ export default function AssignmentFormModal({
                 is_enabled: true,
                 weight_percent: 0,
                 display_order: prev.length + 1,
+                description: '',
             },
         ]);
         setPendingFocusKey(newKey);
@@ -180,6 +184,41 @@ export default function AssignmentFormModal({
         setRubricConfigs((prev) =>
             prev.map((c) => (c.criterion_key === criterionKey ? { ...c, criterion_name: val } : c))
         );
+    };
+
+    const handleCriterionDescriptionChange = (criterionKey, val) => {
+        setRubricConfigs((prev) =>
+            prev.map((c) => (c.criterion_key === criterionKey ? { ...c, description: val } : c))
+        );
+    };
+
+    const handleAiSuggestDescription = async (crit) => {
+        const critName = String(crit?.criterion_name || '').trim();
+        if (!critName) {
+            alert('Vui lòng nhập tên tiêu chí trước khi dùng AI gợi ý!');
+            return;
+        }
+        if (suggestingKey) return;
+        setSuggestingKey(crit.criterion_key);
+        try {
+            const res = await api.post(
+                '/rubrics/suggest-description',
+                {
+                    assignmentTitle: title,
+                    assignmentDescription: description,
+                    criterionName: critName,
+                },
+                { schoolScoped: true }
+            );
+            const suggested = res?.data?.suggestedDescription || res?.data?.data?.suggestedDescription || '';
+            if (suggested) {
+                handleCriterionDescriptionChange(crit.criterion_key, suggested);
+            }
+        } catch (err) {
+            alert(err?.response?.data?.message || err?.message || 'Không thể gọi AI gợi ý tiêu chuẩn lúc này.');
+        } finally {
+            setSuggestingKey(null);
+        }
     };
 
     const handleDeleteCriterion = (criterionKey) => {
@@ -732,15 +771,15 @@ export default function AssignmentFormModal({
                                     {rubricConfigs.map((crit, idx) => {
                                         const isEnabled = crit.is_enabled !== false;
                                         const isNameEmpty = isEnabled && !String(crit.criterion_name || '').trim();
+                                        const isSuggesting = suggestingKey === crit.criterion_key;
                                         return (
                                             <div
                                                 key={crit.criterion_key}
                                                 style={{
                                                     display: 'flex',
-                                                    alignItems: 'center',
-                                                    justifyContent: 'space-between',
-                                                    gap: '10px',
-                                                    padding: '8px 12px',
+                                                    flexDirection: 'column',
+                                                    gap: '8px',
+                                                    padding: '10px 12px',
                                                     backgroundColor: isEnabled ? '#ffffff' : '#f8fafc',
                                                     border: `1px solid ${isNameEmpty ? '#fca5a5' : isEnabled ? '#e2e8f0' : '#f1f5f9'}`,
                                                     borderRadius: '8px',
@@ -748,97 +787,150 @@ export default function AssignmentFormModal({
                                                     transition: 'all 0.2s ease',
                                                 }}
                                             >
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
-                                                    <input
-                                                        type="checkbox"
-                                                        id={`rubric-enable-${crit.criterion_key}`}
-                                                        checked={isEnabled}
-                                                        onChange={() => handleToggleCriterion(crit.criterion_key)}
-                                                        style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#4f46e5', flexShrink: 0 }}
-                                                    />
-                                                    <span style={{ color: '#6366f1', fontWeight: '700', fontSize: '11px', flexShrink: 0 }}>#{idx + 1}</span>
-                                                    <input
-                                                        ref={(el) => {
-                                                            if (el) criterionNameRefs.current[crit.criterion_key] = el;
-                                                            else delete criterionNameRefs.current[crit.criterion_key];
-                                                        }}
-                                                        type="text"
-                                                        value={crit.criterion_name || ''}
-                                                        onChange={(e) => handleCriterionNameChange(crit.criterion_key, e.target.value)}
-                                                        placeholder="Nhập tên tiêu chí mới..."
-                                                        style={{
-                                                            flex: 1,
-                                                            minWidth: 0,
-                                                            fontSize: '12px',
-                                                            fontWeight: isEnabled ? '600' : '400',
-                                                            color: isEnabled ? '#1e293b' : '#94a3b8',
-                                                            backgroundColor: isEnabled ? '#f8fafc' : 'transparent',
-                                                            border: `1px solid ${isNameEmpty ? '#f87171' : '#e2e8f0'}`,
-                                                            borderRadius: '6px',
-                                                            padding: '4px 8px',
-                                                            outline: 'none',
-                                                        }}
-                                                    />
-                                                </div>
-
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                                                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
                                                         <input
-                                                            type="number"
-                                                            min="0"
-                                                            max="100"
-                                                            step="1"
-                                                            disabled={!isEnabled}
-                                                            value={isEnabled ? crit.weight_percent : 0}
-                                                            onChange={(e) => handleWeightChange(crit.criterion_key, e.target.value)}
+                                                            type="checkbox"
+                                                            id={`rubric-enable-${crit.criterion_key}`}
+                                                            checked={isEnabled}
+                                                            onChange={() => handleToggleCriterion(crit.criterion_key)}
+                                                            style={{ width: '16px', height: '16px', cursor: 'pointer', accentColor: '#4f46e5', flexShrink: 0 }}
+                                                        />
+                                                        <span style={{ color: '#6366f1', fontWeight: '700', fontSize: '11px', flexShrink: 0 }}>#{idx + 1}</span>
+                                                        <input
+                                                            ref={(el) => {
+                                                                if (el) criterionNameRefs.current[crit.criterion_key] = el;
+                                                                else delete criterionNameRefs.current[crit.criterion_key];
+                                                            }}
+                                                            type="text"
+                                                            value={crit.criterion_name || ''}
+                                                            onChange={(e) => handleCriterionNameChange(crit.criterion_key, e.target.value)}
+                                                            placeholder="Nhập tên tiêu chí mới..."
                                                             style={{
-                                                                width: '64px',
-                                                                padding: '4px 22px 4px 8px',
-                                                                textAlign: 'right',
+                                                                flex: 1,
+                                                                minWidth: 0,
                                                                 fontSize: '12px',
-                                                                fontWeight: '700',
-                                                                fontFamily: 'monospace',
-                                                                color: isEnabled ? '#0f172a' : '#94a3b8',
-                                                                backgroundColor: isEnabled ? '#ffffff' : '#f1f5f9',
-                                                                border: `1px solid ${isEnabled ? '#cbd5e1' : '#e2e8f0'}`,
+                                                                fontWeight: isEnabled ? '600' : '400',
+                                                                color: isEnabled ? '#1e293b' : '#94a3b8',
+                                                                backgroundColor: isEnabled ? '#f8fafc' : 'transparent',
+                                                                border: `1px solid ${isNameEmpty ? '#f87171' : '#e2e8f0'}`,
                                                                 borderRadius: '6px',
+                                                                padding: '4px 8px',
                                                                 outline: 'none',
-                                                                cursor: isEnabled ? 'text' : 'not-allowed',
                                                             }}
                                                         />
-                                                        <span
+                                                    </div>
+
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                                                        <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
+                                                            <input
+                                                                type="number"
+                                                                min="0"
+                                                                max="100"
+                                                                step="1"
+                                                                disabled={!isEnabled}
+                                                                value={isEnabled ? crit.weight_percent : 0}
+                                                                onChange={(e) => handleWeightChange(crit.criterion_key, e.target.value)}
+                                                                style={{
+                                                                    width: '64px',
+                                                                    padding: '4px 22px 4px 8px',
+                                                                    textAlign: 'right',
+                                                                    fontSize: '12px',
+                                                                    fontWeight: '700',
+                                                                    fontFamily: 'monospace',
+                                                                    color: isEnabled ? '#0f172a' : '#94a3b8',
+                                                                    backgroundColor: isEnabled ? '#ffffff' : '#f1f5f9',
+                                                                    border: `1px solid ${isEnabled ? '#cbd5e1' : '#e2e8f0'}`,
+                                                                    borderRadius: '6px',
+                                                                    outline: 'none',
+                                                                    cursor: isEnabled ? 'text' : 'not-allowed',
+                                                                }}
+                                                            />
+                                                            <span
+                                                                style={{
+                                                                    position: 'absolute',
+                                                                    right: '7px',
+                                                                    fontSize: '11px',
+                                                                    fontWeight: '600',
+                                                                    color: isEnabled ? '#64748b' : '#cbd5e1',
+                                                                    pointerEvents: 'none',
+                                                                }}
+                                                            >
+                                                                %
+                                                            </span>
+                                                        </div>
+                                                        <button
+                                                            type="button"
+                                                            disabled={rubricConfigs.length <= 1}
+                                                            onClick={() => handleDeleteCriterion(crit.criterion_key)}
+                                                            title={rubricConfigs.length <= 1 ? 'Phải giữ lại ít nhất 1 tiêu chí' : 'Xóa tiêu chí này'}
                                                             style={{
-                                                                position: 'absolute',
-                                                                right: '7px',
-                                                                fontSize: '11px',
-                                                                fontWeight: '600',
-                                                                color: isEnabled ? '#64748b' : '#cbd5e1',
-                                                                pointerEvents: 'none',
+                                                                display: 'flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                                padding: '5px',
+                                                                borderRadius: '6px',
+                                                                border: '1px solid transparent',
+                                                                backgroundColor: 'transparent',
+                                                                color: rubricConfigs.length <= 1 ? '#cbd5e1' : '#ef4444',
+                                                                cursor: rubricConfigs.length <= 1 ? 'not-allowed' : 'pointer',
                                                             }}
                                                         >
-                                                            %
-                                                        </span>
+                                                            <Trash2 size={14} />
+                                                        </button>
                                                     </div>
-                                                    <button
-                                                        type="button"
-                                                        disabled={rubricConfigs.length <= 1}
-                                                        onClick={() => handleDeleteCriterion(crit.criterion_key)}
-                                                        title={rubricConfigs.length <= 1 ? 'Phải giữ lại ít nhất 1 tiêu chí' : 'Xóa tiêu chí này'}
-                                                        style={{
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            padding: '5px',
-                                                            borderRadius: '6px',
-                                                            border: '1px solid transparent',
-                                                            backgroundColor: 'transparent',
-                                                            color: rubricConfigs.length <= 1 ? '#cbd5e1' : '#ef4444',
-                                                            cursor: rubricConfigs.length <= 1 ? 'not-allowed' : 'pointer',
-                                                        }}
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
                                                 </div>
+
+                                                {/* Mô tả / Tiêu chuẩn chấm + nút AI gợi ý */}
+                                                {isEnabled && (
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', paddingLeft: '26px' }}>
+                                                        <input
+                                                            type="text"
+                                                            value={crit.description || ''}
+                                                            onChange={(e) => handleCriterionDescriptionChange(crit.criterion_key, e.target.value)}
+                                                            placeholder="Mô tả tiêu chuẩn đạt điểm tối đa (hoặc bấm AI gợi ý)..."
+                                                            style={{
+                                                                flex: 1,
+                                                                minWidth: 0,
+                                                                fontSize: '11px',
+                                                                color: '#475569',
+                                                                backgroundColor: '#f8fafc',
+                                                                border: '1px solid #e2e8f0',
+                                                                borderRadius: '6px',
+                                                                padding: '4px 8px',
+                                                                outline: 'none',
+                                                            }}
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            disabled={Boolean(suggestingKey) || !String(crit.criterion_name || '').trim()}
+                                                            onClick={() => handleAiSuggestDescription(crit)}
+                                                            title="Dùng AI gợi ý mô tả tiêu chuẩn chấm điểm bám sát đề bài"
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                                padding: '4px 9px',
+                                                                fontSize: '11px',
+                                                                fontWeight: '600',
+                                                                color: '#6d28d9',
+                                                                backgroundColor: '#f5f3ff',
+                                                                border: '1px solid #ddd6fe',
+                                                                borderRadius: '6px',
+                                                                cursor: (Boolean(suggestingKey) || !String(crit.criterion_name || '').trim()) ? 'not-allowed' : 'pointer',
+                                                                opacity: (Boolean(suggestingKey) || !String(crit.criterion_name || '').trim()) ? 0.55 : 1,
+                                                                flexShrink: 0,
+                                                            }}
+                                                        >
+                                                            {isSuggesting ? (
+                                                                <Loader2 size={12} className="animate-spin" />
+                                                            ) : (
+                                                                <Sparkles size={12} />
+                                                            )}
+                                                            <span>{isSuggesting ? 'Đang gợi ý...' : 'AI gợi ý'}</span>
+                                                        </button>
+                                                    </div>
+                                                )}
                                             </div>
                                         );
                                     })}
