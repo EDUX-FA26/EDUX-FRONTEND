@@ -298,6 +298,17 @@ export function SchoolProvider({ children }) {
     setReloadKey((value) => value + 1);
   }, []);
 
+  const activeId = currentSchool?.schoolId;
+  const refreshSchoolContext = useCallback(async () => {
+    if (!activeId || !userId) return;
+    const version = requestVersion.current;
+    const { tenant } = await verifySchoolContext(activeId);
+    if (version === requestVersion.current && tenant?.schoolId === activeId && tenant.userId === userId) {
+      setCurrentSchool((current) => current?.schoolId === activeId ? tenant : current);
+      return tenant;
+    }
+  }, [activeId, userId]);
+
   const value = useMemo(
     () => ({
       schools,
@@ -320,6 +331,7 @@ export function SchoolProvider({ children }) {
 
       selectSchool,
       refreshSchools,
+      refreshSchoolContext,
     }),
     [
       schools,
@@ -328,6 +340,7 @@ export function SchoolProvider({ children }) {
       error,
       selectSchool,
       refreshSchools,
+      refreshSchoolContext,
     ]
   );
 

@@ -58,7 +58,7 @@ import SchoolSelectionPage
 import PlatformDashboardPage from
   "../pages/platform/PlatformDashboardPage.jsx";
 import ManagerDashboardPage from "../pages/manager/ManagerDashboardPage.jsx";
-import ManagerSchoolsPage from "../pages/manager/ManagerSchoolsPage";
+import CampusManagementPage from "../pages/manager/CampusManagementPage";
 import ManagerSubscriptionsPage from "../pages/manager/ManagerSubscriptionsPage";
 import ManagerPaymentsPage from "../pages/manager/ManagerPaymentsPage";
 import ManagerNotificationsPage from "../pages/manager/ManagerNotificationsPage";
@@ -71,7 +71,8 @@ import PlatformRefundsPage from "../pages/superadmin/PlatformRefundsPage";
 import PlatformLogsPage from "../pages/superadmin/PlatformLogsPage";
 import SuperadminNotificationsPage from "../pages/superadmin/SuperadminNotificationsPage";
 import EduxLoadingScreen from "../components/common/EduxLoadingScreen";
-import SchoolRegistrationPage from "../pages/public/SchoolRegistrationPage";
+import CampusInvitationPage from "../pages/public/CampusInvitationPage";
+import CampusVerificationPage from "../pages/public/CampusVerificationPage";
 import SchoolRegistrationPaymentPage from "../pages/public/SchoolRegistrationPaymentPage";
 import SchoolRegistrationReturnPage from "../pages/public/SchoolRegistrationReturnPage";
 import SchoolEmailVerificationPage from "../pages/public/SchoolEmailVerificationPage";
@@ -123,15 +124,8 @@ function RootRedirect() {
       ? ROLES.ADMIN
       : schoolRole;
 
-  // Existing schools remain usable during the SaaS migration. Initial setup is
-  // only mandatory for a tenant that the Manager explicitly created in the
-  // pending_setup lifecycle state or a newly registered school that hasn't completed setup yet.
-  if (
-    uiRole === ROLES.ADMIN &&
-    (currentSchool?.schoolStatus === "pending_setup" || !currentSchool?.setupCompleted) &&
-    sessionStorage.getItem("edux:setup_skipped") !== "true"
-  ) {
-    return <Navigate to="/admin/school-setup" replace />;
+  if (uiRole === ROLES.ADMIN && currentSchool?.academicAccess === false) {
+    return <Navigate to={currentSchool.setupCompleted ? "/admin/school-setup?step=plan" : "/admin/school-setup"} replace />;
   }
 
   const destination = ROLE_HOME[uiRole];
@@ -161,6 +155,10 @@ export default function AppRoutes() {
         element={<PlatformProtectedRoute allowedRoles={[ROLES.SUPERADMIN]}><ManagersPage /></PlatformProtectedRoute>}
       />
       <Route
+        path="/superadmin/campuses"
+        element={<PlatformProtectedRoute allowedRoles={[ROLES.SUPERADMIN]}><CampusManagementPage superadmin /></PlatformProtectedRoute>}
+      />
+      <Route
         path="/superadmin/plans"
         element={<PlatformProtectedRoute allowedRoles={[ROLES.SUPERADMIN]}><SubscriptionPlansPage /></PlatformProtectedRoute>}
       />
@@ -187,7 +185,7 @@ export default function AppRoutes() {
       />
       <Route
         path="/manager/schools"
-        element={<PlatformProtectedRoute allowedRoles={[ROLES.MANAGER, ROLES.SUPERADMIN]}><ManagerSchoolsPage /></PlatformProtectedRoute>}
+        element={<PlatformProtectedRoute allowedRoles={[ROLES.MANAGER]}><CampusManagementPage /></PlatformProtectedRoute>}
       />
       <Route
         path="/manager/subscriptions"
@@ -204,7 +202,9 @@ export default function AppRoutes() {
       <Route path="/manager/inbox" element={<PlatformProtectedRoute allowedRoles={[ROLES.MANAGER, ROLES.SUPERADMIN]}><ManagerInboxPage /></PlatformProtectedRoute>} />
       <Route path="/manager" element={<Navigate to="/manager/dashboard" replace />} />
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/register-school" element={<SchoolRegistrationPage />} />
+      <Route path="/register-school" element={<Navigate to="/login" replace />} />
+      <Route path="/onboarding" element={<CampusInvitationPage />} />
+      <Route path="/verify-campus" element={<CampusVerificationPage />} />
       <Route path="/register-school/payment/:registrationId" element={<SchoolRegistrationPaymentPage />} />
       <Route path="/register-school/payment-return" element={<SchoolRegistrationReturnPage />} />
       <Route path="/payment/result" element={<SchoolRegistrationReturnPage />} />

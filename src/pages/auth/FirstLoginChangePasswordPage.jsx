@@ -1,10 +1,14 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../contexts/AuthContext";
+import { getSchoolPaymentReturn } from "../../services/schoolPaymentReturn";
 import { firstLoginChangePassword } from "../../services/auth.service";
 
 export default function FirstLoginChangePasswordPage() {
   const navigate = useNavigate();
+  const { state } = useLocation();
+  const invitationToken = state?.campusInvitationToken;
+  const schoolPaymentReturn = getSchoolPaymentReturn(state?.schoolPaymentReturn)?.href;
   const { user, updateUser, logout } = useAuth();
 
   const [currentPassword, setCurrentPassword] = useState("");
@@ -23,7 +27,7 @@ export default function FirstLoginChangePasswordPage() {
     setError("");
 
     if (!currentPassword) {
-      setError("Vui lòng nhập mật khẩu hiện tại (khởi tạo: 123456).");
+      setError("Vui lòng nhập mật khẩu hiện tại.");
       return;
     }
 
@@ -58,7 +62,9 @@ export default function FirstLoginChangePasswordPage() {
 
       // Automatically navigate to school setup after 1.5s
       setTimeout(() => {
-        navigate("/admin/school-setup", { replace: true });
+        const next = /^[a-f0-9]{64}$/.test(invitationToken || "")
+          ? `/onboarding?token=${invitationToken}` : schoolPaymentReturn || "/admin/school-setup";
+        navigate(next, { replace: true });
       }, 1500);
     } catch (err) {
       setError(

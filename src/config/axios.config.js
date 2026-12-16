@@ -1,5 +1,6 @@
 
 import axios from "axios";
+import { getSchoolPaymentReturn } from "../services/schoolPaymentReturn";
 
 import {
   getActiveSchoolId,
@@ -79,7 +80,10 @@ api.interceptors.response.use(
         localStorage.removeItem('lastPath');
         localStorage.removeItem('student_last_subject_id');
         sessionStorage.clear();
-        window.location.href = '/login';
+        const paymentReturn = getSchoolPaymentReturn(window.location.pathname + window.location.search);
+        window.location.href = paymentReturn
+          ? `/login?${new URLSearchParams({ schoolPaymentReturn: paymentReturn.href })}`
+          : '/login';
       }
     }
 

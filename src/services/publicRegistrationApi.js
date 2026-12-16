@@ -1,15 +1,5 @@
 import api from "../config/axios.config";
 
-export async function getPublicPlans() {
-  const response = await api.get("/public/plans");
-  return response.data;
-}
-
-export async function createSchoolRegistration(payload) {
-  const response = await api.post("/public/registrations", payload);
-  return response.data;
-}
-
 export async function getSchoolRegistrationStatus(id, trackingToken) {
   const response = await api.get(`/public/registrations/${id}`, {
     headers: { "X-Registration-Token": trackingToken },
@@ -19,16 +9,6 @@ export async function getSchoolRegistrationStatus(id, trackingToken) {
 
 function registrationHeaders(trackingToken) {
   return { headers: { "X-Registration-Token": trackingToken } };
-}
-
-export async function resendVerificationEmail(id, trackingToken) {
-  const response = await api.post(`/public/registrations/${id}/resend-email-verification`, {}, registrationHeaders(trackingToken));
-  return response.data;
-}
-
-export async function createPayosCheckout(id, trackingToken) {
-  const response = await api.post(`/public/registrations/${id}/checkout`, {}, registrationHeaders(trackingToken));
-  return response.data;
 }
 
 export async function resendActivationEmail(id, trackingToken) {

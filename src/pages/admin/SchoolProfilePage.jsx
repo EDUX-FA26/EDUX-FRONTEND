@@ -7,10 +7,11 @@ import {
   getSchoolSettings,
   updateSchoolSettings,
   getSchoolBillingPlans,
-  createSchoolBillingCheckout,
-  checkSchoolBillingStatus,
 } from "../../services/schoolApi";
 import EduxAlert from "../../components/common/EduxAlert";
+import CampusSupportPanel from "../../components/platform/CampusSupportPanel";
+import SchoolPlanCheckout from "./SchoolPlanCheckout";
+import SchoolBillingReturn from "./SchoolBillingReturn";
 import {
   Building2,
   Globe,
@@ -26,9 +27,6 @@ import {
   ArrowUpRight,
   RefreshCw,
   AlertTriangle,
-  Check,
-  X,
-  CreditCard,
 } from "lucide-react";
 
 function formatCurrency(value) {
@@ -42,8 +40,8 @@ function formatCurrency(value) {
 export default function SchoolProfilePage() {
   const { lang, t } = useLanguage();
   const tr = (text) => lang === "en" ? (t.schoolAdmin.profileText[text] || text) : text;
-  const { currentSchool, refreshSchools } = useSchool();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const { currentSchool, refreshSchoolContext } = useSchool();
+  const [, setSearchParams] = useSearchParams();
 
   const [form, setForm] = useState({
     name: "",
@@ -60,10 +58,11 @@ export default function SchoolProfilePage() {
   const [initialData, setInitialData] = useState(null);
   const [subscriptionInfo, setSubscriptionInfo] = useState(null);
   const [billingPlans, setBillingPlans] = useState([]);
+  const [campus, setCampus] = useState(null);
+  const [transactions, setTransactions] = useState([]);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [selectedPlanId, setSelectedPlanId] = useState("");
-  const [billingCycle, setBillingCycle] = useState("monthly");
-  const [checkoutSubmitting, setCheckoutSubmitting] = useState(false);
+  const [preferredPlanId, setPreferredPlanId] = useState("");
+  const [paymentPending, setPaymentPending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [successMessage, setSuccessMessage] = useState("");
@@ -108,10 +107,14 @@ export default function SchoolProfilePage() {
           student_usage_percent: Number(d.student_usage_percent || 0),
           is_limit_reached: Boolean(d.is_limit_reached),
           is_expired: Boolean(d.is_expired),
+          terms_version: d.terms_version,
+          terms_content: d.terms_content,
         });
       }
       if (billingRes?.data?.plans) {
         setBillingPlans(billingRes.data.plans);
+        setCampus(billingRes.data.campus);
+        setTransactions(billingRes.data.transactions || []);
       }
     } catch (err) {
       setErrorMessage(
@@ -128,84 +131,17 @@ export default function SchoolProfilePage() {
     loadData();
   }, [currentSchool?.id, currentSchool?.schoolId, loadData]);
 
-  // Auto-verify PayOS return redirect (?payment=return&orderCode=...)
-  useEffect(() => {
-    const paymentState = searchParams.get("payment");
-    const orderCode = searchParams.get("orderCode");
-    if (!paymentState || !orderCode) return;
-
-    let active = true;
-    const verify = async () => {
-      if (paymentState === "cancelled") {
-        if (active) setErrorMessage(tr("Bạn đã hủy phiên thanh toán nâng cấp/gia hạn gói."));
-      } else if (paymentState === "return") {
-        try {
-          const res = await checkSchoolBillingStatus(orderCode);
-          if (!active) return;
-          if (res?.data?.transaction?.status === "success" || res?.data?.payos_status === "PAID") {
-            setSuccessMessage(
-              (lang === "en" ? `Payment successful! The school has been updated to "${res.data?.usage?.plan_name || "the new plan"}" (capacity: ${Number(res.data?.usage?.student_limit || 0).toLocaleString("en-US")} students).` : `Thanh toán thành công! Trường đã được cập nhật lên "${res.data?.usage?.plan_name || tr("gói mới")}" (Hạn mức ${Number(res.data?.usage?.student_limit || 0).toLocaleString("vi-VN")} sinh viên).`)
-            );
-            await loadData();
-            if (typeof refreshSchools === "function") refreshSchools();
-          } else {
-            setErrorMessage(tr("Giao dịch đang chờ PayOS xác nhận. Vui lòng tải lại sau vài giây nếu bạn đã chuyển khoản."));
-          }
-        } catch (err) {
-          if (active) {
-            setErrorMessage(err.response?.data?.message || tr("Không thể xác nhận trạng thái thanh toán."));
-          }
-        }
-      }
-
-      if (active) {
-        const nextParams = new URLSearchParams(searchParams);
-        nextParams.delete("payment");
-        nextParams.delete("orderCode");
-        nextParams.delete("code");
-        nextParams.delete("id");
-        nextParams.delete("cancel");
-        nextParams.delete("status");
-        setSearchParams(nextParams, { replace: true });
-      }
-    };
-
-    verify();
-    return () => { active = false; };
-  }, [searchParams, setSearchParams, loadData, refreshSchools]);
-
+  const isInitialPurchase = !subscriptionInfo?.plan_id;
   const openUpgradeModal = (defaultPlanId = "") => {
-    const activeStudents = Number(subscriptionInfo?.active_students || 0);
-    const eligible = billingPlans.find(
-      (p) =>
-        (defaultPlanId ? p.id === defaultPlanId : p.id !== subscriptionInfo?.plan_id) &&
-        (p.student_limit === null || Number(p.student_limit) >= activeStudents)
-    ) || billingPlans[0];
-    setSelectedPlanId(eligible?.id || subscriptionInfo?.plan_id || "");
-    setBillingCycle(subscriptionInfo?.billing_cycle || "monthly");
+    setPreferredPlanId(defaultPlanId);
     setShowUpgradeModal(true);
   };
 
-  const handleCheckout = async (e) => {
-    e.preventDefault();
-    if (!selectedPlanId) return;
-    setCheckoutSubmitting(true);
-    setErrorMessage("");
-    try {
-      const res = await createSchoolBillingCheckout({
-        plan_id: selectedPlanId,
-        billing_cycle: billingCycle,
-      });
-      if (res?.data?.checkoutUrl) {
-        window.location.assign(res.data.checkoutUrl);
-      } else {
-        setErrorMessage(tr("Không nhận được liên kết thanh toán từ PayOS."));
-        setCheckoutSubmitting(false);
-      }
-    } catch (err) {
-      setErrorMessage(err.response?.data?.message || tr("Không thể khởi tạo thanh toán PayOS."));
-      setCheckoutSubmitting(false);
-    }
+  const refreshOffers = async () => {
+    const result = await getSchoolBillingPlans();
+    setBillingPlans(result.data.plans);
+    setTransactions(result.data.transactions || []);
+    setCampus(result.data.campus);
   };
 
   const handleChange = (field, value) => {
@@ -222,7 +158,7 @@ export default function SchoolProfilePage() {
     }
   };
 
-  const handleSubmit = async (e) => {
+  const handleSubmit = async (e, choosePlan = false) => {
     if (e) e.preventDefault();
     setSaving(true);
     setSuccessMessage("");
@@ -264,9 +200,8 @@ export default function SchoolProfilePage() {
       }
 
       setSuccessMessage(tr("Cập nhật thông tin hồ sơ trường học thành công!"));
-      if (typeof refreshSchools === "function") {
-        refreshSchools();
-      }
+      await refreshSchoolContext().catch(() => {});
+      if (choosePlan) openUpgradeModal();
     } catch (err) {
       setErrorMessage(
         err.response?.data?.message ||
@@ -305,7 +240,11 @@ export default function SchoolProfilePage() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {(!currentSchool?.requiresActivation || currentSchool.setupCompleted) && <button type="button" disabled={saving}
+            onClick={() => handleSubmit(null, true)} className="min-h-11 rounded-xl border border-[var(--color-border)] px-3 text-sm font-semibold text-[var(--color-ink)]">
+            {lang === "en" ? "Save and choose a plan" : "Lưu và chọn gói"}
+          </button>}
           <button
             type="button"
             onClick={handleReset}
@@ -335,6 +274,8 @@ export default function SchoolProfilePage() {
           </button>
         </div>
       </div>
+
+      <SchoolBillingReturn onPendingChange={setPaymentPending} />
 
       {/* Alert Notices */}
       {successMessage && (
@@ -390,7 +331,9 @@ export default function SchoolProfilePage() {
               </h2>
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
-                {tr("Đang hoạt động")}
+                {currentSchool?.academicAccess === false
+                  ? (lang === "en" ? "Limited access" : "Truy cập giới hạn")
+                  : tr("Đang hoạt động")}
               </span>
             </div>
             <p className="text-xs text-slate-500 font-medium mt-1">
@@ -445,6 +388,41 @@ export default function SchoolProfilePage() {
         )}
       </section>
 
+      {(campus?.manager_email || campus?.proposed_plan_id || currentSchool?.academicAccess === false) && (
+        <section className="mb-5 grid gap-2 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+          <h3 className="font-bold">{lang === "en" ? "Campus deployment" : "Triển khai cơ sở"}</h3>
+          {campus?.manager_email && <p className="break-all">Manager · {campus.manager_name || campus.manager_email} · <a className="underline" href={`mailto:${campus.manager_email}`}>{campus.manager_email}</a></p>}
+          {campus?.proposed_plan_id && <p>{lang === "en" ? "Proposed plan" : "Gói đề xuất"} · {billingPlans.find((plan) => plan.id === campus.proposed_plan_id)?.name || campus.proposed_plan_id}</p>}
+            {campus?.projected_student_count && <p>{lang === "en" ? "Projected students" : "Số sinh viên dự kiến"} · {Number(campus.projected_student_count).toLocaleString(lang === "en" ? "en-US" : "vi-VN")}</p>}
+          {currentSchool?.academicAccess === false && !currentSchool?.setupCompleted && <Link className="font-semibold underline" to="/admin/school-setup">{lang === "en" ? "Complete campus setup" : "Hoàn thiện hồ sơ cơ sở"}</Link>}
+        </section>
+      )}
+      {currentSchool?.approvedCampus && <CampusSupportPanel key={currentSchool.schoolId} />}
+      {subscriptionInfo?.terms_content && (
+        <details className="mb-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+          <summary className="cursor-pointer font-semibold">{lang === "en" ? "Accepted service terms" : "Điều khoản dịch vụ đã chấp thuận"} · v{subscriptionInfo.terms_version}</summary>
+          <p className="mt-3 whitespace-pre-wrap break-words">{subscriptionInfo.terms_content}</p>
+        </details>
+      )}
+      {transactions.length > 0 && (
+        <section className="mb-5 rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4">
+          <h3 className="font-bold">{lang === "en" ? "Recent payments" : "Giao dịch gần đây"}</h3>
+          <ul className="mt-2 divide-y divide-[var(--color-border)]">
+            {transactions.map((transaction) => (
+              <li key={transaction.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                <span className="break-all">{transaction.order_reference} · {transaction.plan_name} · {formatCurrency(transaction.amount)}</span>
+                <span>{({ pending: lang === "en" ? "Pending" : "Đang chờ", success: lang === "en" ? "Paid" : "Đã thanh toán", failed: lang === "en" ? "Failed" : "Thất bại", refunded: lang === "en" ? "Refunded" : "Đã hoàn tiền" })[transaction.status] || transaction.status}</span>
+                {transaction.status === "pending" && /^\d+$/.test(transaction.order_reference) && (
+                  <button type="button" className="min-h-11 font-semibold underline" onClick={() => setSearchParams({ payment: "return", orderCode: transaction.order_reference }, { replace: true })}>
+                    {lang === "en" ? "Check status" : "Kiểm tra giao dịch"}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {/* Dedicated Subscription & Student Quota Monitoring Panel */}
       {subscriptionInfo && (
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm mb-5">
@@ -490,7 +468,7 @@ export default function SchoolProfilePage() {
                 className="inline-flex items-center gap-1.5 px-4 h-9 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs transition cursor-pointer"
               >
                 <ArrowUpRight className="w-4 h-4" />
-                {tr("Nâng cấp gói")}
+                {isInitialPurchase ? (lang === "en" ? "Choose a service plan" : "Chọn gói dịch vụ") : tr("Nâng cấp gói")}
               </button>
             </div>
           </div>
@@ -603,6 +581,7 @@ export default function SchoolProfilePage() {
                   type="text"
                   required
                   value={form.name}
+                  readOnly={currentSchool?.approvedCampus}
                   onChange={(e) => handleChange("name", e.target.value)}
                   placeholder={tr("Ví dụ: Trường Đại học Bách Khoa Đà Nẵng")}
                   className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm font-medium text-slate-900 transition focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
@@ -808,158 +787,23 @@ export default function SchoolProfilePage() {
         </div>
       </form>
 
-      {/* Modal: Nâng cấp / Gia hạn gói dịch vụ qua PayOS */}
-      {showUpgradeModal &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4 overflow-y-auto">
-            <div className="w-full max-w-3xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 my-auto max-h-[90vh] overflow-y-auto">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900 m-0">
-                    {tr("Nâng cấp & Gia hạn Gói dịch vụ EDUX")}
-                  </h2>
-                  <p className="text-xs text-slate-500 mt-0.5 m-0">
-                    {tr("Hiện đang quản lý")} <strong>{subscriptionInfo?.active_students || 0}</strong> {tr("sinh viên. Chọn gói phù hợp với quy mô trường của bạn.")}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowUpgradeModal(false)}
-                  className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition cursor-pointer"
-                >
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-
-              <form onSubmit={handleCheckout} className="mt-4 space-y-4">
-                <div className="flex rounded-xl bg-slate-100 p-1 text-xs sm:text-sm font-semibold">
-                  {[
-                    ["monthly", tr("Thanh toán theo tháng")],
-                    ["yearly", tr("Thanh toán theo năm")],
-                  ].map(([cycleKey, label]) => (
-                    <button
-                      key={cycleKey}
-                      type="button"
-                      onClick={() => setBillingCycle(cycleKey)}
-                      className={`flex-1 rounded-lg px-3 py-2 transition cursor-pointer ${
-                        billingCycle === cycleKey
-                          ? "bg-white text-orange-600 shadow-xs"
-                          : "text-slate-600 hover:text-slate-900"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {billingPlans.length === 0 ? (
-                  <p className="text-sm text-slate-500 py-6 text-center">
-                    {tr("Hiện chưa có gói dịch vụ nào đang mở bán.")}
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    {billingPlans.map((plan) => {
-                      const activeStudents = Number(subscriptionInfo?.active_students || 0);
-                      const planLimit = plan.student_limit !== null ? Number(plan.student_limit) : null;
-                      const tooSmall = planLimit !== null && activeStudents > planLimit;
-                      const isCurrent = plan.id === subscriptionInfo?.plan_id;
-                      const chosen = selectedPlanId === plan.id;
-                      const price = billingCycle === "yearly" ? plan.price_yearly : plan.price_monthly;
-                      const features = Array.isArray(plan.features) ? plan.features : [];
-
-                      return (
-                        <button
-                          key={plan.id}
-                          type="button"
-                          disabled={tooSmall}
-                          onClick={() => setSelectedPlanId(plan.id)}
-                          className={`flex flex-col justify-between rounded-xl border p-4 text-left transition ${
-                            tooSmall
-                              ? "border-slate-200 bg-slate-50 opacity-50 cursor-not-allowed"
-                              : chosen
-                              ? "border-orange-500 bg-orange-50/60 ring-2 ring-orange-500/30 cursor-pointer"
-                              : "border-slate-200 bg-white hover:border-orange-300 cursor-pointer"
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-center justify-between gap-1.5">
-                              <span className="font-bold text-sm text-slate-900">{plan.name}</span>
-                              {isCurrent && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 shrink-0">
-                                  {tr("Hiện tại")}
-                                </span>
-                              )}
-                            </div>
-                            <p className="text-xs text-slate-500 mt-1 line-clamp-2">{plan.description}</p>
-                            <div className="mt-2.5 inline-block rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-800">
-                              {tr("Tối đa")} {planLimit !== null ? planLimit.toLocaleString("vi-VN") : "∞"} {tr("SV")}
-                            </div>
-                            {features.length > 0 && (
-                              <ul className="mt-2.5 space-y-1 text-[11px] text-slate-600">
-                                {features.slice(0, 4).map((f) => (
-                                  <li key={String(f)} className="flex items-center gap-1">
-                                    <Check className="w-3 h-3 text-emerald-600 shrink-0" />
-                                    <span className="truncate">{String(f)}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            )}
-                            {tooSmall && (
-                              <p className="mt-2 text-[11px] font-semibold text-rose-600">
-                                {tr("Không đủ suất cho")} {activeStudents} {tr("SV hiện tại")}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="mt-3 pt-2.5 border-t border-slate-100">
-                            <span className="text-base font-extrabold text-orange-600">
-                              {formatCurrency(price)}
-                            </span>
-                            <span className="text-xs text-slate-500">
-                              {" "}/ {billingCycle === "yearly" ? tr("năm") : tr("tháng")}
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                  <Link
-                    to="/admin/users"
-                    className="text-xs font-semibold text-slate-500 hover:text-orange-600"
-                    onClick={() => setShowUpgradeModal(false)}
-                  >
-                    {tr("Quay lại Quản lý người dùng")}
-                  </Link>
-                  <div className="flex items-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setShowUpgradeModal(false)}
-                      className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
-                    >
-                      {tr("Hủy")}
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={checkoutSubmitting || !selectedPlanId}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 px-4 py-2 text-xs sm:text-sm font-bold text-white disabled:opacity-50 transition cursor-pointer"
-                    >
-                      <CreditCard className="w-4 h-4" />
-                      {checkoutSubmitting
-                        ? tr("Đang chuyển sang PayOS...")
-                        : selectedPlanId === subscriptionInfo?.plan_id
-                        ? tr("Gia hạn qua PayOS")
-                        : tr("Thanh toán nâng cấp qua PayOS")}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-          </div>,
-          document.body
-        )}
+      {showUpgradeModal && createPortal(
+        <dialog ref={(element) => { if (element && !element.open) element.showModal(); }}
+          onClose={() => setShowUpgradeModal(false)} aria-labelledby="school-plan-title"
+          className="m-auto max-h-[90dvh] w-[calc(100%_-_1.5rem)] max-w-4xl overflow-y-auto rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-4 text-[var(--color-ink)] shadow-2xl backdrop:bg-black/50 sm:p-6">
+            <header className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--color-border)] pb-3">
+              <h2 className="text-lg font-bold" id="school-plan-title">
+                {isInitialPurchase ? (lang === "en" ? "Choose a service plan" : "Chọn gói dịch vụ") : tr("Nâng cấp & Gia hạn Gói dịch vụ EDUX")}
+              </h2>
+              <button type="button" autoFocus onClick={() => setShowUpgradeModal(false)} className="min-h-11 rounded-lg px-3 text-sm font-semibold underline">
+                {lang === "en" ? "Close" : "Đóng"}
+              </button>
+            </header>
+            <SchoolPlanCheckout plans={billingPlans} campus={campus} subscription={subscriptionInfo} preferredPlanId={preferredPlanId}
+              canCheckout={!currentSchool?.requiresActivation || currentSchool.setupCompleted} disabled={paymentPending} onOffersChanged={refreshOffers} />
+        </dialog>,
+        document.body
+      )}
     </main>
   );
 }

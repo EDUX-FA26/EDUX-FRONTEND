@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Bell,
   Send,
@@ -9,9 +9,10 @@ import {
   Radio,
   Sparkles,
 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import ManagerLayout from "../../components/platform/ManagerLayout";
 import EduxAlert from "../../components/common/EduxAlert";
-import { broadcastNotification } from "../../services/platformApi";
+import { broadcastNotification, getSchools } from "../../services/platformApi";
 import { useLanguage } from "../../contexts/LanguageContext";
 
 export default function ManagerNotificationsPage() {
@@ -27,30 +28,49 @@ export default function ManagerNotificationsPage() {
   const [successMsg, setSuccessMsg] = useState("");
   const [error, setError] = useState("");
   const [sentHistory, setSentHistory] = useState([]);
+  const [schools, setSchools] = useState([]);
+  const [params] = useSearchParams();
+  const requestedSchoolId = params.get("schoolId");
+  const [schoolId, setSchoolId] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getSchools({ limit: 1000 }).then(({ data }) => {
+      if (!active) return;
+      const assigned = data.items || [];
+      setSchools(assigned);
+      if (requestedSchoolId && assigned.some((school) => school.id === requestedSchoolId)) setSchoolId(requestedSchoolId);
+    }).catch((err) => {
+      if (active) setError(err.response?.data?.message || tr.errorDefault);
+    });
+    return () => { active = false; };
+  }, [tr.errorDefault, requestedSchoolId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.title.trim() || !form.message.trim()) return;
+    if (!schoolId || !form.title.trim() || !form.message.trim()) return;
 
     setSubmitting(true);
     setError("");
     setSuccessMsg("");
     try {
       const res = await broadcastNotification({
-        target: form.target,
+        target: "school_admin",
+        schoolId,
         title: form.title.trim(),
         message: form.message.trim(),
       });
       const count = res.data?.count ?? 0;
       const emailsQueued = res.data?.recipient_emails_count ?? count;
-      const successText = tr.sent(count, emailsQueued, getTargetLabel(form.target));
+      const campusName = schools.find((school) => school.id === schoolId)?.name;
+      const successText = tr.sent(count, emailsQueued, campusName);
       setSuccessMsg(successText);
 
       // Save to local sent history
       setSentHistory((prev) => [
         {
           id: Date.now(),
-          target: form.target,
+          target: campusName,
           title: form.title.trim(),
           message: form.message.trim(),
           recipientCount: count,
@@ -142,39 +162,14 @@ export default function ManagerNotificationsPage() {
             {/* Form with inner scrollable fields and pinned bottom submit */}
             <form onSubmit={handleSubmit} className="flex-1 min-h-0 flex flex-col">
               <div className="flex-1 min-h-0 overflow-y-auto px-5 py-3.5 space-y-3.5">
-                {/* Target Selection */}
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-2">
-                    {tr.stepTarget}
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    {[
-                      ...Object.entries(tr.targets).map(([id, [label, desc]]) => ({ id, label, desc })),
-                    ].map((item) => (
-                      <label
-                        key={item.id}
-                        className={`flex items-start gap-2.5 rounded-xl border p-2.5 cursor-pointer transition ${
-                          form.target === item.id
-                            ? "border-[#f27024] bg-[#fff8f5] ring-1 ring-[#f27024]"
-                            : "border-slate-200 hover:border-[#ffdbcc]"
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="target"
-                          value={item.id}
-                          checked={form.target === item.id}
-                          onChange={(e) => setForm({ ...form, target: e.target.value })}
-                          className="mt-0.5 h-3.5 w-3.5 accent-[#f27024]"
-                        />
-                        <div>
-                          <p className="text-xs font-bold text-slate-900">{item.label}</p>
-                          <p className="text-[11px] text-slate-500 mt-0.5">{item.desc}</p>
-                        </div>
-                      </label>
-                    ))}
-                  </div>
-                </div>
+                <label className="grid gap-2 text-sm font-semibold">
+                  {lang === "en" ? "Campus (School Admin recipients)" : "Cơ sở nhận thông báo (School Admin)"}
+                  <select required value={schoolId} onChange={(event) => setSchoolId(event.target.value)}
+                    className="min-h-11 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface)] px-3">
+                    <option value="">{lang === "en" ? "Choose an assigned campus" : "Chọn cơ sở được phân công"}</option>
+                    {schools.map((school) => <option value={school.id} key={school.id}>{school.name || school.code}</option>)}
+                  </select>
+                </label>
 
                 {/* Title */}
                 <div>
@@ -211,7 +206,7 @@ export default function ManagerNotificationsPage() {
               <div className="shrink-0 px-5 py-3 border-t border-slate-100 bg-white flex items-center justify-end">
                 <button
                   type="submit"
-                  disabled={submitting || !form.title.trim() || !form.message.trim()}
+                  disabled={submitting || !schoolId || !form.title.trim() || !form.message.trim()}
                   className="inline-flex items-center gap-1.5 rounded-xl bg-[#f27024] px-4 h-9 text-xs sm:text-sm font-semibold text-white shadow-xs hover:bg-[#d95c14] disabled:opacity-50 transition cursor-pointer"
                 >
                   <Send className="h-3.5 w-3.5" />

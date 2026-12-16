@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSchool } from '../contexts/SchoolContext';
+import { useSocket } from '../contexts/SocketContext';
 import { useLanguage } from '../contexts/LanguageContext';
 import { ROLES } from '../config/constants';
 import { getSemesterCalendar } from '../services/semester.service';
@@ -139,15 +140,17 @@ export default function DashboardLayout() {
   const [headerSearch, setHeaderSearch] = useState('');
   const [semesterCalendar, setSemesterCalendar] = useState(null);
   const activeSchoolId = currentSchool?.schoolId ?? currentSchool?.id;
+  const { socket } = useSocket() || {};
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const campusRestricted = effectiveRole === ROLES.ADMIN && currentSchool?.academicAccess === false;
 
 
   useEffect(() => {
     let cancelled = false;
     let request = 0;
-    if (!user?.id || schoolStatus !== 'ready' || !activeSchoolId) return;
+    if (!user?.id || schoolStatus !== 'ready' || !activeSchoolId || campusRestricted) return;
     const fetchCalendar = async () => {
       const version = ++request;
       try {
@@ -167,7 +170,7 @@ export default function DashboardLayout() {
       window.removeEventListener('focus', fetchCalendar);
       window.removeEventListener('edux:semester-updated', fetchCalendar);
     };
-  }, [user?.id, schoolStatus, activeSchoolId]);
+  }, [user?.id, schoolStatus, activeSchoolId, campusRestricted]);
 
   const visibleCalendar = schoolStatus === 'ready' && semesterCalendar?.schoolId === activeSchoolId ? semesterCalendar : null;
   const headerTerm = visibleCalendar?.current || visibleCalendar?.upcoming;
@@ -177,7 +180,7 @@ export default function DashboardLayout() {
   else if (visibleCalendar) semesterLabel = lang === 'en' ? 'No current semester' : 'Chưa có học kỳ hiện tại';
 
 
-  const navItems = NAV_BY_ROLE[effectiveRole] || [];
+  const navItems = (NAV_BY_ROLE[effectiveRole] || []).filter((item) => !campusRestricted || item.path === "/admin/profile");
   const activeId = navItems.find((item) =>
     location.pathname.startsWith(item.path)
   )?.id;
@@ -228,11 +231,24 @@ export default function DashboardLayout() {
     } catch (_) { /* Header notifications are non-blocking. */ }
   };
 
+  const showSchoolBell = !campusRestricted || Boolean(currentSchool?.approvedCampus);
   useEffect(() => {
-    loadNotifications(true);
-    const timer = window.setInterval(() => loadNotifications(true), 30000);
-    return () => window.clearInterval(timer);
-  }, [user?.id]);
+    if (!showSchoolBell || !user?.id || !activeSchoolId || schoolStatus !== 'ready') return;
+    const refresh = () => {
+      loadNotifications(true);
+      if (showNotifications) loadNotifications();
+    };
+    const onNotification = (item) => {
+      if (item.notification_scope === 'school' && item.school_id === activeSchoolId) refresh();
+    };
+    refresh();
+    const timer = window.setInterval(refresh, 30000);
+    socket?.on('new_notification', onNotification);
+    return () => {
+      window.clearInterval(timer);
+      socket?.off('new_notification', onNotification);
+    };
+  }, [user?.id, activeSchoolId, schoolStatus, showSchoolBell, showNotifications, socket]);
 
   const toggleNotifications = async () => {
     const next = !showNotifications;
@@ -245,6 +261,11 @@ export default function DashboardLayout() {
       await markAsRead(notification.id).catch(() => {});
       setNotifications((items) => items.map((item) => item.id === notification.id ? { ...item, is_read: true } : item));
       setUnreadCount((count) => Math.max(0, count - 1));
+    }
+    if (activeSchoolId === notification.school_id && ['campus_support_reply', 'campus_plan_proposal'].includes(notification.related_entity_type)) {
+      navigate(notification.related_entity_type === 'campus_support_reply' ? '/admin/profile#campus-support' : '/admin/profile');
+      setShowNotifications(false);
+      return;
     }
     if (notification.related_entity_type === 'forum_post' && notification.related_entity_id) {
       navigate(`/${user.role}/forum`);
@@ -294,7 +315,9 @@ export default function DashboardLayout() {
         aria-label={t?.layout?.navigation || 'Main navigation'}
       >
         <div className="dashboard-sidebar__section-label">
-          {lang === 'vi' ? 'KHÔNG GIAN HỌC TẬP' : 'LEARNING SPACE'}
+          {campusRestricted
+            ? (lang === 'vi' ? 'THIẾT LẬP CƠ SỞ' : 'CAMPUS SETUP')
+            : (lang === 'vi' ? 'KHÔNG GIAN HỌC TẬP' : 'LEARNING SPACE')}
         </div>
 
         <div className="dashboard-sidebar__items">
@@ -472,12 +495,14 @@ export default function DashboardLayout() {
                         flexShrink: 0,
                       }}
                     />
-                    <span className="truncate">{semesterLabel}</span>
+                    <span className="truncate">{campusRestricted
+                      ? (lang === "en" ? "Limited access" : "Truy cập giới hạn")
+                      : semesterLabel}</span>
                   </div>
                 </div>
 
                 {/* Global search */}
-                <form
+                {!campusRestricted && <form
                   className="dashboard-header-search flex-1 max-w-md lg:max-w-lg min-w-0"
                   role="search"
                   onSubmit={handleHeaderSearch}
@@ -516,7 +541,7 @@ export default function DashboardLayout() {
                   >
                     <FiSearch aria-hidden="true" />
                   </button>
-                </form>
+                </form>}
 
                 {/* Settings + User menu */}
                 <div
@@ -530,7 +555,7 @@ export default function DashboardLayout() {
                   <SettingsToggle localized />
 
                   {/* Notifications */}
-                  <div style={{ position: 'relative' }}>
+                  {showSchoolBell && <div style={{ position: 'relative' }}>
                     <button
                       type="button"
                       onClick={toggleNotifications}
@@ -545,7 +570,7 @@ export default function DashboardLayout() {
                       <div style={{ padding: '12px 14px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><strong>Thông báo</strong><button type="button" onClick={async () => { await markAllAsRead().catch(() => {}); setNotifications((items) => items.map((item) => ({ ...item, is_read: true }))); setUnreadCount(0); }} style={{ border: 0, background: 'none', color: 'var(--color-primary)', cursor: 'pointer', fontSize: 12 }}>Đánh dấu đã đọc</button></div>
                       <div style={{ maxHeight: 360, overflowY: 'auto' }}>{notifications.length === 0 ? <p style={{ padding: 22, textAlign: 'center', color: 'var(--color-ink-muted)', margin: 0 }}>Chưa có thông báo</p> : notifications.map((notification) => <button key={notification.id} type="button" onClick={() => handleNotificationClick(notification)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '12px 14px', border: 0, borderBottom: '1px solid var(--color-border)', background: notification.is_read ? 'transparent' : 'var(--color-primary-bg)', cursor: 'pointer' }}><strong style={{ display: 'block', fontSize: 13, color: 'var(--color-ink)' }}>{notification.title}</strong><span style={{ display: 'block', marginTop: 3, color: 'var(--color-ink-muted)', fontSize: 12, lineHeight: 1.4 }}>{notification.message}</span><small style={{ color: 'var(--color-ink-soft)', fontSize: 10 }}>{new Date(notification.created_at).toLocaleString('vi-VN')}</small></button>)}</div>
                     </div>}
-                  </div>
+                  </div>}
 
                   {/* Divider */}
                   <div
