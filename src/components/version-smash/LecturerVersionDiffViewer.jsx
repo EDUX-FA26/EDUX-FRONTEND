@@ -82,6 +82,7 @@ export default function LecturerVersionDiffViewer({ submissionId }) {
     const [selectedFile, setSelectedFile] = useState(null);
     const [fileDiff, setFileDiff] = useState(null);
     const [fileDiffLoading, setFileDiffLoading] = useState(false);
+    const [fileDiffError, setFileDiffError] = useState(null);
 
     const [expandedFolders, setExpandedFolders] = useState(new Set());
 
@@ -113,6 +114,7 @@ export default function LecturerVersionDiffViewer({ submissionId }) {
         setDiffLoading(true);
         setSelectedFile(null);
         setFileDiff(null);
+        setFileDiffError(null);
 
         VersionSmashService.getDiffOverview(baseId || null, targetId)
             .then((diffRes) => {
@@ -150,6 +152,8 @@ export default function LecturerVersionDiffViewer({ submissionId }) {
     const handleSelectFile = async (item) => {
         setSelectedFile(item.file_path);
         setFileDiffLoading(true);
+        setFileDiff(null);
+        setFileDiffError(null);
         try {
             const res = await VersionSmashService.getSideBySideFileDiff(
                 baseId || null,
@@ -160,6 +164,13 @@ export default function LecturerVersionDiffViewer({ submissionId }) {
             setFileDiff(res?.data || res);
         } catch (err) {
             console.error('Side-by-side diff failed:', err);
+            const status = err?.response?.status;
+            const code = err?.response?.data?.code || (status ? `HTTP_${status}` : 'NETWORK_ERROR');
+            const message =
+                err?.response?.data?.message ||
+                err?.message ||
+                'Không thể tải nội dung file diff từ máy chủ.';
+            setFileDiffError({ code, status, message });
         } finally {
             setFileDiffLoading(false);
         }
@@ -379,6 +390,16 @@ export default function LecturerVersionDiffViewer({ submissionId }) {
                             <Loader2 size={18} className="animate-spin mx-auto mb-2 text-indigo-600" />
                             Đang tải nội dung file diff...
                         </div>
+                    ) : fileDiffError ? (
+                        <div className="py-20 px-6 text-center space-y-2">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 border border-rose-200 text-[11px] font-bold text-rose-700 font-mono">
+                                {fileDiffError.code}
+                                {fileDiffError.status ? ` (HTTP ${fileDiffError.status})` : ''}
+                            </div>
+                            <p className="text-xs text-slate-600 max-w-md mx-auto">
+                                {fileDiffError.message}
+                            </p>
+                        </div>
                     ) : fileDiff ? (
                         <>
                             {/* File Path Header */}
@@ -451,6 +472,12 @@ export default function LecturerVersionDiffViewer({ submissionId }) {
                                         <div className="bg-slate-50/70 flex items-center justify-center p-6 text-center text-xs text-slate-400 italic font-sans">
                                             File này đã bị xóa ở phiên bản đích
                                         </div>
+                                    </div>
+                                ) : diffLines.length === 0 ? (
+                                    <div className="py-20 px-6 text-center text-xs text-slate-500 italic font-sans">
+                                        {fileDiff.is_binary_skipped
+                                            ? 'File nhị phân không hỗ trợ xem diff văn bản trực tiếp.'
+                                            : 'File trống (0 bytes) hoặc chưa có nội dung để hiển thị.'}
                                     </div>
                                 ) : (
                                     <div className="min-w-[600px]">
