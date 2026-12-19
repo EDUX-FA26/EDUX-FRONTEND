@@ -18,6 +18,8 @@ const dateFormat = (value, lang) => {
 const unwrap = (response) => response?.data ?? response;
 const asNumber = (value) => Number(value) || 0;
 
+const decisionLabelsVi = { "Accepted Directly": "Chấp nhận trực tiếp", "Partially Modified": "Chỉnh sửa một phần", "Heavily Modified": "Chỉnh sửa đáng kể", "Rejected / Reference Only": "Từ chối / chỉ tham khảo" };
+
 const palette = {
   purple: "#7657d6",
   blue: "#3978d5",
@@ -57,7 +59,7 @@ function MetricCard({ label, value, icon, tone }) {
   return (
     <div className="p-3.5 bg-white rounded-xl border border-slate-200/80 flex items-center justify-between shadow-2xs min-w-0">
       <div className="min-w-0 pr-2">
-        <span className="text-xs font-medium text-slate-500 block truncate">{label}</span>
+        <span className="text-xs font-medium text-slate-500 block leading-snug" title={label}>{label}</span>
         <strong className="text-2xl font-bold text-slate-900 mt-0.5 block truncate leading-tight">
           {value == null ? "—" : numberFormat.format(asNumber(value))}
         </strong>
@@ -84,7 +86,7 @@ function BarChart({ items, nameKey, valueKey, emptyText }) {
         return (
           <div className="reports-bar-row" key={String(item[nameKey] ?? index)}>
             <div className="reports-bar-label" title={String(item[nameKey] ?? tr("Khác"))}>
-              {String(item[nameKey] ?? tr("Chưa phân loại")).replaceAll("_", " ")}
+              {tr(String(item[nameKey] ?? "Chưa phân loại")).replaceAll("_", " ")}
             </div>
             <div className="reports-bar-track">
               <div className="reports-bar-fill" style={{ width: `${width}%`, background: [palette.purple, palette.blue, palette.teal, palette.orange][index % 4] }} />
@@ -118,7 +120,7 @@ function DonutChart({ items, nameKey, valueKey }) {
     return <div className="reports-empty-chart">{tr("Chưa có dữ liệu để hiển thị")}</div>;
   }
   return (
-    <div className="flex items-center gap-6 my-auto">
+    <div className="flex flex-wrap items-center gap-6 my-auto">
       <div className="reports-donut" style={{ background: gradient }} role="img" aria-label={(lang === 'en' ? `Total ${numberFormat.format(total)} decisions` : `Tổng ${numberFormat.format(total)} quyết định`)}>
         <div><strong>{numberFormat.format(total)}</strong><span>{tr("Tổng lượt")}</span></div>
       </div>
@@ -126,7 +128,7 @@ function DonutChart({ items, nameKey, valueKey }) {
         {segments.map((item, index) => (
           <div className="reports-legend-item" key={String(item[nameKey] ?? index)}>
             <span className="reports-legend-dot" style={{ background: item.color }} />
-            <span>{String(item[nameKey] ?? tr("Chưa phân loại")).replaceAll("_", " ")}</span>
+            <span>{lang === "vi" ? (decisionLabelsVi[item[nameKey]] || String(item[nameKey] ?? "Chưa phân loại").replaceAll("_", " ")) : String(item[nameKey] ?? tr("Chưa phân loại")).replaceAll("_", " ")}</span>
             <strong>{numberFormat.format(item.value)} <small>{((item.value / total) * 100).toFixed(1)}%</small></strong>
           </div>
         ))}
@@ -152,7 +154,7 @@ function StatusPill({ status }) {
 const styles = `
 .reports-bars { display:flex; flex-direction:column; gap:14px; width:100%; }
 .reports-bar-row { display:grid; grid-template-columns:minmax(90px, .9fr) minmax(80px,2fr) 60px; align-items:center; gap:12px; }
-.reports-bar-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--color-ink-muted,#667085); font-size:.8rem; font-weight:500; text-transform:capitalize; }
+.reports-bar-label { overflow-wrap:anywhere; color:var(--color-ink-muted,#667085); font-size:.8rem; font-weight:500; }
 .reports-bar-track { height:10px; overflow:hidden; border-radius:20px; background:#eff1f5; }
 .reports-bar-fill { height:100%; border-radius:20px; transition:width .25s ease; }
 .reports-bar-row>strong { text-align:right; font-size:.82rem; font-variant-numeric:tabular-nums; }
@@ -163,7 +165,7 @@ const styles = `
 .reports-donut strong { font-size:1.25rem; font-weight:800; color:var(--color-ink,#202638); }
 .reports-donut span { color:var(--color-ink-muted,#8993a5); font-size:.72rem; margin-top:2px; }
 .reports-legend { display:flex; flex-direction:column; gap:9px; min-width:0; flex:1; max-width:240px; }
-.reports-legend-item { display:grid; grid-template-columns:10px minmax(0,1fr) auto; align-items:center; gap:8px; font-size:.78rem; text-transform:capitalize; }
+.reports-legend-item { display:grid; grid-template-columns:10px minmax(0,1fr) auto; align-items:center; gap:8px; font-size:.78rem; }
 .reports-legend-dot { width:10px; height:10px; border-radius:50%; }
 .reports-legend-item>span:nth-child(2) { overflow-wrap:anywhere; color:var(--color-ink-muted,#667085); }
 .reports-legend-item strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -287,7 +289,6 @@ export default function AdminReportsPage() {
   const totalAi = asNumber(aiStats?.totalInteractions);
   const activeRate = systemStats && asNumber(systemStats.totalUsers) > 0
     ? (asNumber(systemStats.activeUsers) / asNumber(systemStats.totalUsers)) * 100 : null;
-  const totalDecisions = decisionItems.reduce((sum, item) => sum + item.count, 0);
   const uniqueTypes = [...new Set(auditLogs.map((log) => log.flag_type).filter(Boolean))];
 
   const filteredLogs = useMemo(() => {
@@ -368,6 +369,10 @@ export default function AdminReportsPage() {
           <p className="text-sm text-slate-700 font-medium mt-1 m-0">{tr("Theo dõi dữ liệu vận hành, hoạt động AI và nhật ký cảnh báo của EduTrack.")}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button type="button" onClick={() => loadReports()} disabled={loading || !!exporting} className="h-10 px-3 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs sm:text-sm font-semibold text-slate-800 inline-flex items-center gap-2 disabled:opacity-50" title={tr("Làm mới báo cáo")}>
+            <span className={`material-symbols-outlined text-base ${loading ? "animate-spin" : ""}`}>refresh</span>
+            {tr("Làm mới")}
+          </button>
           <button
             type="button"
             className="h-10 px-4 rounded-xl bg-white/95 hover:bg-white border border-orange-200/80 text-xs sm:text-sm font-semibold text-slate-800 hover:text-[#EA580C] shadow-2xs transition inline-flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
@@ -520,10 +525,10 @@ export default function AdminReportsPage() {
                 <div className="flex-1 min-h-0 flex flex-col">
                   {/* 4 Thẻ KPI compact */}
                   <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0 mb-3">
-                    <MetricCard label={tr("Tổng lượt tương tác AI")} value={totalAi} icon="✧" tone="" />
+                    <MetricCard label={tr("Lượt khai báo dùng AI")} value={totalAi} icon="✧" tone="purple" />
                     <MetricCard label={tr("Nhóm công cụ AI")} value={toolItems.length} icon="⌘" tone="blue" />
-                    <MetricCard label={tr("Lượt có quyết định")} value={totalDecisions} icon="✓" tone="teal" />
-                    <MetricCard label={tr("Nhóm quyết định")} value={decisionItems.length} icon="◷" tone="orange" />
+                    <MetricCard label={tr("Mục tự làm (không AI)")} value={aiStats.noAiCount ?? null} icon="✓" tone="teal" />
+                    <MetricCard label={tr("Mục chưa đủ thông tin")} value={aiStats.incompleteCount ?? null} icon="◷" tone="orange" />
                   </div>
 
                   {/* 2 khung biểu đồ */}
@@ -531,7 +536,7 @@ export default function AdminReportsPage() {
                     <div className="p-5 bg-white rounded-2xl border border-slate-200 flex flex-col shadow-xs">
                       <div className="mb-5">
                         <h2 className="text-sm font-bold text-slate-800 m-0">{tr("Lượt dùng theo công cụ")}</h2>
-                        <p className="text-xs text-slate-500 mt-0.5 m-0">{tr("Số bản ghi ai_interactions được nhóm theo ai_tool.")}</p>
+                        <p className="text-xs text-slate-500 mt-0.5 m-0">{tr("Chỉ đếm công cụ AI được sinh viên khai báo; không tính mục tự làm hoặc chưa chọn công cụ.")}</p>
                       </div>
                       <BarChart items={toolItems} nameKey="ai_tool" valueKey="count" />
                     </div>
@@ -539,14 +544,17 @@ export default function AdminReportsPage() {
                     <div className="p-5 bg-white rounded-2xl border border-slate-200 flex flex-col shadow-xs">
                       <div className="mb-5">
                         <h2 className="text-sm font-bold text-slate-800 m-0">{tr("Quyết định của sinh viên")}</h2>
-                        <p className="text-xs text-slate-500 mt-0.5 m-0">{tr("Phân bố student_decision theo dữ liệu đã khai báo.")}</p>
+                        <p className="text-xs text-slate-500 mt-0.5 m-0">{tr("Các quyết định đã khai báo đối với công cụ AI đã chọn.")}</p>
                       </div>
                       <DonutChart items={decisionItems} nameKey="student_decision" valueKey="count" />
                     </div>
                   </div>
 
+                  {aiStats.zeroAiSubmissionsCount != null && (
+                    <p className="mt-3 text-xs text-slate-500 m-0">{tr("Bài nộp cam kết không dùng AI")}: <strong>{numberFormat.format(aiStats.zeroAiSubmissionsCount)}</strong></p>
+                  )}
                   <p className="mt-3 text-xs text-slate-400 m-0 leading-normal">
-                    {tr("Các chỉ số phản ánh dữ liệu khai báo/lưu trữ trong hệ thống; không phải kết quả phát hiện gian lận hoặc kết luận mức độ phụ thuộc AI.")}
+                    {tr("Số liệu từ phiên bản bài nộp chính thức mới nhất; ưu tiên khai báo Rubric, dùng bản ghi tương tác cũ khi không có khai báo tương ứng. Mục chưa đủ thông tin có thể trùng với lượt đã chọn công cụ. Đây là dữ liệu tự khai báo, không phải kết luận phát hiện gian lận.")}
                   </p>
                 </div>
               )}
