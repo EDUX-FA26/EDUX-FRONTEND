@@ -35,6 +35,7 @@ export default function LecturerGradingPage() {
   const [topics, setTopics] = useState<any[]>([]);
   const [isLoadingTopics, setIsLoadingTopics] = useState<boolean>(false);
   const [savedAiEvaluation, setSavedAiEvaluation] = useState<any>(null);
+  const [activeVersionId, setActiveVersionId] = useState<string | null>(null);
   const stateData = location.state as any;
   const initialCourseName =
     stateData?.courseTitle ||
@@ -83,6 +84,13 @@ export default function LecturerGradingPage() {
       try {
         setLoading(true);
         setSavedAiEvaluation(null);
+        setActiveVersionId(null);
+        setAiDeclarations([]);
+        setAuditRawData(null);
+        setNoAiUsed(false);
+        setNoAiNote('');
+        setCurrentFile(undefined);
+        setSubmissionFile({ name: '', lines: [] });
         setInitialFeedback('');
         setExistingGradeId(null);
         setHasInitialGrade(false);
@@ -250,6 +258,25 @@ export default function LecturerGradingPage() {
               const hasSavedGrade = Boolean(subData.grade || subData.score != null || subData.final_score != null);
               setHasInitialGrade(hasSavedGrade);
 
+              // Resolve active version explicitly (aligned with backend is_latest / active_version_id)
+              const activeVer = Array.isArray(subData.versions) && subData.versions.length > 0
+                ? ((subData.active_version_id && subData.versions.find((v: any) => v.id === subData.active_version_id)) ||
+                   (subData.latest_version_id && subData.versions.find((v: any) => v.id === subData.latest_version_id)) ||
+                   subData.versions.find((v: any) => v.is_latest === true) ||
+                   subData.versions[0])
+                : null;
+              const resolvedActiveVersionId: string | null =
+                activeVer?.id || subData.active_version_id || subData.latest_version_id || null;
+              setActiveVersionId(resolvedActiveVersionId);
+
+              const aiEvalVersionId =
+                subData.ai_submission_version_id ||
+                subData.ai_evaluation_data?.submission_version_id ||
+                subData.ai_evaluation?.submission_version_id ||
+                null;
+              const aiEvalMatchesVersion =
+                !aiEvalVersionId || !resolvedActiveVersionId || aiEvalVersionId === resolvedActiveVersionId;
+
               if (hasSavedGrade) {
                 const gradeObj = subData.grade || {};
                 setExistingGradeId(gradeObj.id || subData.grade_id || null);
@@ -295,8 +322,8 @@ export default function LecturerGradingPage() {
                 setInitialFeedback(officialFeedback);
               } else {
                 setInitialFeedback('');
-                if (subData.ai_evaluation_data || subData.ai_rubric_scores) {
-                  // Chưa chấm điểm thủ công nhưng đã có bản ghi Snapshot AI Evaluation lưu trong DB
+                if (aiEvalMatchesVersion && (subData.ai_evaluation_data || subData.ai_rubric_scores)) {
+                  // Chưa chấm điểm thủ công nhưng đã có bản ghi Snapshot AI Evaluation lưu trong DB đúng version
                   const aiScores = subData.ai_rubric_scores || subData.ai_evaluation_data?.rubric_scores;
                   if (aiScores) {
                     setInitialScores(aiScores);
@@ -304,14 +331,16 @@ export default function LecturerGradingPage() {
                 }
               }
 
-              if (subData.ai_evaluation_data || subData.ai_evaluation) {
+              if (aiEvalMatchesVersion && (subData.ai_evaluation_data || subData.ai_evaluation)) {
                 setSavedAiEvaluation(subData.ai_evaluation_data || subData.ai_evaluation);
+              } else {
+                setSavedAiEvaluation(null);
               }
 
               // Submission Files
               let files: any[] = [];
-              if (subData.versions && subData.versions.length > 0) {
-                const latestVer = subData.versions[0];
+              if (activeVer) {
+                const latestVer = activeVer;
                 try {
                   files = typeof latestVer.files === 'string' ? JSON.parse(latestVer.files) : latestVer.files;
                 } catch (e) {}
@@ -420,7 +449,7 @@ export default function LecturerGradingPage() {
                 (Array.isArray(subData.ai_declarations) && subData.ai_declarations.length > 0)
               );
 
-              const rawNote = (subData.versions && subData.versions[0]?.note) || subData.note || stateData?.latest_note;
+              const rawNote = activeVer?.note || subData.latest_note || subData.note || stateData?.latest_note;
               if (rawNote) {
                 try {
                   const normalized: any = normalizeAuditData(rawNote);
@@ -767,6 +796,7 @@ export default function LecturerGradingPage() {
         </div>
       ) : (
         <LecturerAcademicEvaluation
+          key={`${submissionId || 'sub'}-${activeVersionId || 'none'}`}
           submissionId={submissionId}
           student={studentInfo}
           courseInfo={courseInfo}
