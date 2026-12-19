@@ -4223,12 +4223,14 @@ export default function StudentAssignmentFlow({
 
   // 3. Thực thi nộp bài chính thức (sau khi sinh viên bấm Xác nhận trong modal)
   const executeFinalSubmit = async () => {
+    if (isSubmittingPayload) return;
     setShowSubmitConfirmModal(false);
     await handleSubmitAssignment();
   };
 
   // Logic nộp bài chính thức (Submit Final / Update)
   const handleSubmitAssignment = async () => {
+    if (isSubmittingPayload) return;
     if (isLateBlocked) {
       alert('Hạn nộp bài đã kết thúc và bài tập này không cho phép nộp muộn!');
       return;
