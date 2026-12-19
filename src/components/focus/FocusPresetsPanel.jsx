@@ -45,6 +45,7 @@ function FocusPresetsPanel({
   onBulkAddFromPlan,
   onStartFromPlan,
   onAddResourceTodo,
+  onOpenFlashcardDeck,
   onRefreshSuggestions,
   onClose,
 }) {
@@ -813,7 +814,11 @@ function FocusPresetsPanel({
                                   type="button"
                                   onClick={() => {
                                     onClose?.();
-                                    navigate(`/student/flashcards/${deck.id}/study`);
+                                    if (onOpenFlashcardDeck) {
+                                      onOpenFlashcardDeck(deck.id);
+                                    } else {
+                                      navigate(`/student/flashcards/${deck.id}/study`);
+                                    }
                                   }}
                                   className="inline-flex items-center gap-1 text-[10px] font-bold text-[#765b49] hover:text-[#45362e] cursor-pointer"
                                 >

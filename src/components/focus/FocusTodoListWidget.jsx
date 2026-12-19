@@ -113,6 +113,7 @@ function FocusTodoListWidget({
   hasActiveSession = false,
   onSelectTodo,
   onQuickStartTodo,
+  onOpenFlashcardDeck,
   onSessionTodoChange,
 }) {
   const navigate = useNavigate();
@@ -253,14 +254,18 @@ function FocusTodoListWidget({
         return;
       }
       if (task.flashcardDeck?.id) {
-        navigate(`/student/flashcards/${task.flashcardDeck.id}/study`);
+        if (onOpenFlashcardDeck) {
+          onOpenFlashcardDeck(task.flashcardDeck.id);
+        } else {
+          navigate(`/student/flashcards/${task.flashcardDeck.id}/study`);
+        }
         return;
       }
       if (task.subject?.id) {
         navigate(`/student/study-plan?subjectId=${task.subject.id}`);
       }
     },
-    [navigate]
+    [navigate, onOpenFlashcardDeck]
   );
 
   // Bắt đầu nhanh phiên Focus cho 1 Todo có sẵn (tự gợi ý thời lượng & mục tiêu)
@@ -1178,6 +1183,7 @@ function FocusTodoListWidget({
           onBulkAddFromPlan={handleBulkAddFromPlan}
           onStartFromPlan={handleStartFromSuggestion}
           onAddResourceTodo={handleAddResourceTodo}
+          onOpenFlashcardDeck={onOpenFlashcardDeck}
           onRefreshSuggestions={loadSuggestions}
           onClose={() => setShowPresets(false)}
         />

@@ -2,17 +2,19 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Volume2, VolumeX, BarChart2, Maximize2, Minimize2, ArrowLeft,
-  X, Play, Pause, SkipBack, SkipForward, Music, Upload, Trash2
+  X, Play, Pause, SkipBack, SkipForward, Music, Upload, Trash2, Layers
 } from 'lucide-react';
 import { useFocusSession } from '../../hooks/useFocusSession';
 import { useFocusPreferences } from '../../hooks/useFocusPreferences';
 import FocusService from '../../services/focus.service';
+import TodoService from '../../services/todo.service';
 import { AmbientMixer } from '../../helper/focusAudio';
 import FocusScene from '../../components/focus/FocusScene';
 import PomodoroTimer from '../../components/focus/PomodoroTimer';
 import SoundMixerPanel from '../../components/focus/SoundMixerPanel';
 import FocusStatsPanel from '../../components/focus/FocusStatsPanel';
 import FocusTodoListWidget from '../../components/focus/FocusTodoListWidget';
+import FocusFlashcardStage from '../../components/focus/FocusFlashcardStage';
 import NewSessionModal from '../../components/focus/NewSessionModal';
 
 const DEFAULT_TRACKS = [
@@ -80,6 +82,11 @@ export default function FocusRoomPage() {
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [linkedTodoId, setLinkedTodoId] = useState(initialTodoId || null);
   const [todayFocusSeconds, setTodayFocusSeconds] = useState(null);
+
+  // Flashcard Studio học trực tiếp trong Focus Room
+  const [flashcardOpen, setFlashcardOpen] = useState(false);
+  const [flashcardDeckId, setFlashcardDeckId] = useState(null);
+  const [flashcardMinimized, setFlashcardMinimized] = useState(false);
 
   // Cấu hình New Session Modal (Pomodoro | Stopwatch)
   const [showNewSessionModal, setShowNewSessionModal] = useState(false);
@@ -158,18 +165,23 @@ export default function FocusRoomPage() {
     };
   }, [sessionApi.lastEnded?.id]);
 
-  // Nhấn phím Esc để đóng nhanh drawer Thống kê / Mixer / Playlist
+  // Nhấn phím Esc để đóng nhanh drawer Thống kê / Mixer / Playlist / Flashcard
   useEffect(() => {
-    if (!drawer && !showPlaylistDock) return undefined;
+    if (!drawer && !showPlaylistDock && !flashcardOpen) return undefined;
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        setDrawer(null);
-        setShowPlaylistDock(false);
+        if (drawer || showPlaylistDock) {
+          setDrawer(null);
+          setShowPlaylistDock(false);
+        } else if (flashcardOpen) {
+          setFlashcardOpen(false);
+          setFlashcardMinimized(false);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [drawer, showPlaylistDock]);
+  }, [drawer, showPlaylistDock, flashcardOpen]);
 
   // Nếu session có todoId, đồng bộ lại linkedTodoId
   useEffect(() => {
@@ -446,6 +458,50 @@ export default function FocusRoomPage() {
     [sessionApi.session, handleQuickStartTodo, prefs]
   );
 
+  // Mở Flashcard Studio ngay giữa Focus Room (giữ nguyên nhạc & đồng hồ)
+  const handleOpenFlashcardDeck = useCallback((deckId = null) => {
+    setDrawer(null);
+    setShowPlaylistDock(false);
+    if (deckId) setFlashcardDeckId(deckId);
+    setFlashcardOpen(true);
+    setFlashcardMinimized(false);
+  }, []);
+
+  // 1 chạm bật Pomodoro 15p gắn bộ Flashcard đang học
+  const handleStartDeckSession = useCallback(
+    async (deck) => {
+      if (!deck?.id || sessionApi.session) return;
+      let todoId = null;
+      try {
+        const res = await TodoService.create({
+          title: `Ôn Flashcard – ${deck.title}`,
+          priority: 'MEDIUM',
+          subjectId: deck.subject_id || deck.subjectId || undefined,
+          flashcardDeckId: deck.id,
+        });
+        todoId = res?.data?.id || null;
+      } catch (err) {
+        todoId = err?.response?.data?.data?.existingId || null;
+      }
+      handleQuickStartTodo({
+        todoId,
+        goalTitle: `Flashcard: ${deck.title}`,
+        focusMinutes: 15,
+        timerMode: 'pomodoro',
+      });
+    },
+    [sessionApi.session, handleQuickStartTodo]
+  );
+
+  const handleToggleFlashcardMinimize = useCallback(() => {
+    setFlashcardMinimized((prev) => !prev);
+  }, []);
+
+  const handleCloseFlashcard = useCallback(() => {
+    setFlashcardOpen(false);
+    setFlashcardMinimized(false);
+  }, []);
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => { });
@@ -574,13 +630,27 @@ export default function FocusRoomPage() {
             hasActiveSession={Boolean(sessionApi.session)}
             onSelectTodo={handleTodoChange}
             onQuickStartTodo={handleQuickStartTodo}
+            onOpenFlashcardDeck={handleOpenFlashcardDeck}
             onSessionTodoChange={setLinkedTodoId}
           />
         </div>
       </header>
 
-      {/* ── Main Center: Trống để nhìn trọn vẹn phòng học isometric 3D lofi ── */}
+      {/* ── Main Center: Không gian lofi ở giữa + Khung Flashcard Studio nổi khi mở ── */}
       <main className="relative flex-1 min-h-0 pointer-events-none" />
+
+      {flashcardOpen && (
+        <div className="absolute inset-0 z-20 flex items-center justify-center pointer-events-none pt-14 pb-24 px-3">
+          <FocusFlashcardStage
+            initialDeckId={flashcardDeckId}
+            minimized={flashcardMinimized}
+            hasActiveSession={Boolean(sessionApi.session)}
+            onToggleMinimize={handleToggleFlashcardMinimize}
+            onStartDeckSession={handleStartDeckSession}
+            onClose={handleCloseFlashcard}
+          />
+        </div>
+      )}
 
       {/* ── Bottom Dock Bar: Playlist Icon bên trái, Music Player ở giữa, Sound Mixer bên phải ── */}
       <footer className="
@@ -726,6 +796,34 @@ export default function FocusRoomPage() {
             </div>
           )}
         </div>
+
+        {/* Nút Flashcard Studio trên Bottom Dock (cân đối 2 trái — Player giữa — 2 phải) */}
+        <button
+          type="button"
+          onClick={() => {
+            unlockAudio();
+            if (flashcardOpen && !flashcardMinimized) {
+              setFlashcardOpen(false);
+            } else {
+              handleOpenFlashcardDeck(null);
+            }
+          }}
+          title="Ôn Flashcard trực tiếp trong Focus Room"
+          className={`h-[54px] px-3.5 rounded-2xl flex items-center gap-2 border backdrop-blur-xl transition-all cursor-pointer ${
+            flashcardOpen
+              ? 'bg-purple-500/80 border-purple-300/80 text-white shadow-lg scale-105'
+              : 'bg-[#21182e]/70 hover:bg-[#2c203d]/85 border-purple-400/30 hover:border-purple-300/60 text-white shadow-md'
+          }`}
+        >
+          <div className={`flex h-8 w-8 items-center justify-center rounded-xl shrink-0 ${
+            flashcardOpen ? 'bg-white/20 text-white' : 'bg-purple-500/20 text-purple-300'
+          }`}>
+            <Layers size={18} />
+          </div>
+          <span className="hidden md:inline text-xs font-bold tracking-wide text-white">
+            Flashcards
+          </span>
+        </button>
 
         {/* Thanh phát nhạc Lo-fi ở chính giữa (Image 1 & User Screenshot) */}
         <div
