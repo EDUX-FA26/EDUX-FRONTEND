@@ -105,6 +105,7 @@ const ClassService = {
   async getClassAiAdvisor(classId) {
     const response = await api.get(`/classes/${classId}/ai-advisor`, {
       schoolScoped: true,
+      timeout: 270000,
     });
     return response.data;
   },
@@ -117,7 +118,7 @@ const ClassService = {
     const response = await api.post(
       `/classes/${classId}/ai-advisor/refresh`,
       undefined,
-      { schoolScoped: true }
+      { schoolScoped: true, timeout: 270000 }
     );
     return response.data;
   },

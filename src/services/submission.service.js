@@ -2,17 +2,17 @@ import api from '../config/axios.config';
 
 /**
  * Cấu hình riêng cho các tác vụ AI chạy lâu (auditRubric, AST viva, sanity-check):
- * - Nới timeout lên 120000ms (120 giây)
+ * - Nới timeout lên 270000ms (270 giây) cho Local AI
  * - Nếu có VITE_API_BASE_URL trên production, gọi trực tiếp Backend để tránh giới hạn timeout của Vercel Rewrite Proxy
  */
 function buildLongRunningAiConfig(extraConfig = {}) {
     const directBase = import.meta.env.VITE_API_BASE_URL?.trim();
     const config = {
         schoolScoped: true,
-        timeout: 120000,
+        timeout: 270000,
         ...extraConfig,
     };
-    if (directBase) {
+    if (directBase && import.meta.env.PROD) {
         const normalized = directBase.replace(/\/+$/, '');
         config.baseURL = normalized.endsWith('/api') ? normalized : `${normalized}/api`;
     }

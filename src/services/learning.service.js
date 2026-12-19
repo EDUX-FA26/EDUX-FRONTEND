@@ -100,9 +100,9 @@ const LearningService = {
     return response.data;
   },
 
-  /** Tạo câu hỏi AI cho 1 ngày học (gọi Gemini) */
+  /** Tạo câu hỏi AI cho 1 ngày học */
   async generateStudyPlanDay(planDayId) {
-    const response = await api.post(`/learning/study-plan/days/${planDayId}/generate`, {}, { schoolScoped: true });
+    const response = await api.post(`/learning/study-plan/days/${planDayId}/generate`, {}, { schoolScoped: true, timeout: 510000 });
     return response.data;
   },
 
@@ -127,6 +127,7 @@ const LearningService = {
     const response = await api.get('/learning/study-plan/ai-insights', {
       params: { planId },
       schoolScoped: true,
+      timeout: 270000,
     });
     return response.data;
   },
@@ -135,6 +136,7 @@ const LearningService = {
   async getStudyPlanDayAiFeedback(planDayId) {
     const response = await api.get(`/learning/study-plan/days/${planDayId}/ai-feedback`, {
       schoolScoped: true,
+      timeout: 270000,
     });
     return response.data;
   },

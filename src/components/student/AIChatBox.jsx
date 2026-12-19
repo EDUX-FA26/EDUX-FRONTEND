@@ -3,7 +3,7 @@ import { Bot, ChevronLeft, ChevronRight, MessageCircle, Send, X } from 'lucide-r
 import { askAiChat } from '../../services/aiChat.service';
 import { useSchool } from '../../contexts/SchoolContext';
 
-const suggestions = ['Bài tập sắp đến hạn?', 'Thông báo mới có gì?', 'Học kỳ hiện tại là gì?'];
+const suggestions = ['Giải thích OOP là gì?', 'Bài tập sắp đến hạn?', 'Thông báo mới có gì?'];
 
 export default function AIChatBox() {
 
@@ -20,7 +20,7 @@ export default function AIChatBox() {
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([
-    { role: 'assistant', text: 'Chào bạn! Mình có thể tra lớp, học kỳ, bài tập, thông báo và flashcard.' },
+    { role: 'assistant', text: 'Chào bạn! Mình có thể giải thích kiến thức học tập và tra dữ liệu lớp, bài tập, thông báo, flashcard.' },
   ]);
 
   const currentSchoolIdRef = useRef(currentSchool?.schoolId);
@@ -43,7 +43,7 @@ export default function AIChatBox() {
     setMessages([
       {
         role: 'assistant',
-        text: 'Chào bạn! Mình có thể tra lớp, học kỳ, bài tập, thông báo và flashcard.',
+        text: 'Chào bạn! Mình có thể giải thích kiến thức học tập và tra dữ liệu lớp, bài tập, thông báo, flashcard.',
       },
     ]);
   }, [currentSchool?.schoolId]);
@@ -66,7 +66,7 @@ export default function AIChatBox() {
       if (currentSchoolIdRef.current === requestSchoolId) {
         setMessages((items) => [
           ...items,
-          { role: 'assistant', text: result.answer || 'Mình chưa tìm thấy thông tin phù hợp.' },
+          { role: 'assistant', text: result.answer || 'Mình chưa tìm thấy thông tin phù hợp.', source: result.source, model: result.model },
         ]);
       }
     } catch (error) {
@@ -77,7 +77,7 @@ export default function AIChatBox() {
       if (currentSchoolIdRef.current === requestSchoolId) {
         setMessages((items) => [
           ...items,
-          { role: 'assistant', text: error.response?.data?.message || 'Không thể kết nối trợ lý. Vui lòng thử lại.' },
+          { role: 'assistant', text: error.code === 'ECONNABORTED' ? 'AI xử lý quá lâu. Vui lòng thử lại với câu hỏi ngắn hơn.' : (error.response?.data?.message || 'Không thể kết nối trợ lý. Vui lòng thử lại.') },
         ]);
       }
     } finally {
@@ -134,10 +134,13 @@ export default function AIChatBox() {
           <div style={{ flex: 1, padding: 14, overflowY: 'auto', background: 'var(--color-primary-bg)' }}>
             {messages.map((item, index) => (
               <div key={`${item.role}-${index}`} style={{ display: 'flex', justifyContent: item.role === 'user' ? 'flex-end' : 'flex-start', marginBottom: 10 }}>
-                <div style={{ maxWidth: '84%', padding: '9px 11px', borderRadius: 12, whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.45, color: item.role === 'user' ? 'white' : 'var(--color-ink)', background: item.role === 'user' ? 'var(--color-primary)' : 'var(--color-surface)', border: item.role === 'user' ? 0 : '1px solid var(--color-border)' }}>{item.text}</div>
+                <div style={{ maxWidth: '84%', padding: '9px 11px', borderRadius: 12, whiteSpace: 'pre-wrap', fontSize: 13, lineHeight: 1.45, color: item.role === 'user' ? 'white' : 'var(--color-ink)', background: item.role === 'user' ? 'var(--color-primary)' : 'var(--color-surface)', border: item.role === 'user' ? 0 : '1px solid var(--color-border)' }}>
+                  {item.text}
+                  {item.source && <div title={item.model || undefined} style={{ marginTop: 6, fontSize: 10, color: 'var(--color-ink-muted)' }}>{{ollama: 'Qwen AI · Local', gemini: 'Gemini AI · Cloud', context: 'Dữ liệu hệ thống', fallback: 'Chưa kết nối được AI'}[item.source] || item.source}</div>}
+                </div>
               </div>
             ))}
-            {loading && <div style={{ color: 'var(--color-ink-muted)', fontSize: 12 }}>Đang tra cứu...</div>}
+            {loading && <div style={{ color: 'var(--color-ink-muted)', fontSize: 12 }}>Đang xử lý yêu cầu AI...</div>}
             {messages.length === 1 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>{suggestions.map((item) => <button key={item} type="button" onClick={() => send(item)} style={{ padding: '6px 9px', borderRadius: 999, border: '1px solid var(--color-border)', background: 'var(--color-surface)', color: 'var(--color-primary-dark)', cursor: 'pointer', fontSize: 11 }}>{item}</button>)}</div>}
           </div>
           <form onSubmit={(event) => { event.preventDefault(); send(); }} style={{ display: 'flex', gap: 8, padding: 10, borderTop: '1px solid var(--color-border)', background: 'var(--color-surface)' }}>

@@ -65,7 +65,7 @@ const FocusService = {
     return response.data;
   },
   async getInsights(params = { timeframe: 'last_7_days' }) {
-    const response = await api.get('/focus/stats/insights', { params });
+    const response = await api.get('/focus/stats/insights', { params, timeout: 270000 });
     return response.data;
   },
 
