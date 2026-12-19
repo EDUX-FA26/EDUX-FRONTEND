@@ -150,16 +150,16 @@ export default function StudyPlanAiInsights({
                     padding: '2px 8px',
                     borderRadius: '9999px',
                     backgroundColor:
-                      insights.source === 'gemini'
+                      ['gemini', 'ollama'].includes(insights.source)
                         ? 'rgba(242, 112, 36, 0.12)'
                         : '#f1f5f9',
                     color:
-                      insights.source === 'gemini'
+                      ['gemini', 'ollama'].includes(insights.source)
                         ? 'var(--color-primary, #f27024)'
                         : '#64748b',
                   }}
                 >
-                  {insights.source === 'gemini' ? 'Gemini AI' : 'Gợi ý chuẩn'}
+                  {insights.source === 'ollama' ? 'Qwen AI · Local' : insights.source === 'gemini' ? 'Gemini AI · Cloud' : 'Gợi ý chuẩn'}
                 </span>
               )}
             </h4>
@@ -525,3 +525,4 @@ export default function StudyPlanAiInsights({
     </div>
   );
 }
+

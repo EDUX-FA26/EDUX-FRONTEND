@@ -627,7 +627,7 @@ export default function AdminDashboardPage() {
                 { label: isEn ? 'Express API Service' : 'Máy chủ API Đào tạo', ok: true },
                 { label: isEn ? 'PostgreSQL Neon DB' : 'Cơ sở dữ liệu PostgreSQL', ok: true },
                 { label: isEn ? 'Realtime Socket Gateway' : 'Kênh thông báo Realtime Socket', ok: true },
-                { label: isEn ? 'Gemini AI Advisor' : 'Bộ cố vấn học tập AI Advisor', ok: true },
+                { label: isEn ? 'AI Advisor' : 'Bộ cố vấn học tập AI Advisor', ok: true },
               ].map(item => (
                 <div key={item.label} className="flex items-center justify-between py-1.5 border-b border-stone-100 last:border-0">
                   <span className="text-[#73635c] font-medium">{item.label}</span>
@@ -740,3 +740,4 @@ export default function AdminDashboardPage() {
     </div>
   );
 }
+

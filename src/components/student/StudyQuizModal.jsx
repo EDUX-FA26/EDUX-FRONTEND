@@ -305,7 +305,7 @@ export default function StudyQuizModal({ planDayId, dayInfo, onClose, onSubmitte
                 <Sparkles size={32} className="animate-pulse" />
               </div>
               <h3 style={{ fontSize: '1.125rem', fontWeight: 800, color: 'var(--color-primary-dark, #a04100)', margin: '0 0 8px' }}>
-                Gemini AI đang sinh câu hỏi...
+                AI đang sinh câu hỏi...
               </h3>
               <p style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted, #64748b)', maxWidth: '460px', margin: '0 auto 20px', lineHeight: 1.6 }}>
                 Hệ thống đang đối chiếu kiến thức và tự động tạo ra 5 câu trắc nghiệm cá nhân hoá cùng công thức toán học chuẩn xác cho bạn. Quá trình này có thể mất vài giây.
@@ -857,4 +857,5 @@ export default function StudyQuizModal({ planDayId, dayInfo, onClose, onSubmitte
   if (typeof document === 'undefined') return null;
   return createPortal(modalContent, document.body);
 }
+
 

@@ -983,6 +983,8 @@ export default function LecturerAcademicEvaluation({
   const [vivaQuestions, setVivaQuestions] = useState<VivaQuestion[]>([]);
 
   // AI Verdict Text State: Tách biệt hoàn toàn với Academic Feedback của Giảng viên
+  const [evaluationProvider, setEvaluationProvider] = useState<string | null>(null);
+  const [evaluationProvisional, setEvaluationProvisional] = useState(false);
   const [aiVerdictText, setAiVerdictText] = useState<string>(() => {
     if (!savedEvaluation) return '';
     const rawText =
@@ -1126,6 +1128,10 @@ export default function LecturerAcademicEvaluation({
   // Hydrate saved snapshot evaluation from DB if available
   React.useEffect(() => {
     if (savedEvaluation) {
+      const storedProvider = savedEvaluation.ai_provider || savedEvaluation.evaluation_data?.ai_provider || null;
+      const provisional = storedProvider === 'rule_based' || savedEvaluation.evaluation_status === 'provisional' || savedEvaluation.evaluation_data?.evaluation_status === 'provisional';
+      setEvaluationProvider(storedProvider);
+      setEvaluationProvisional(provisional);
       if (Array.isArray(savedEvaluation.viva_questions) && savedEvaluation.viva_questions.length > 0) {
         setVivaQuestions(savedEvaluation.viva_questions);
       }
@@ -1147,7 +1153,7 @@ export default function LecturerAcademicEvaluation({
       if (savedEvaluation.rubric_reasonings) {
         setRubricReasonings(savedEvaluation.rubric_reasonings);
       }
-      if (!hasInitialGrade) {
+      if (!hasInitialGrade && !provisional) {
         if (savedEvaluation.rubric_scores) {
           const hyd = { ...savedEvaluation.rubric_scores };
           setScores((prev) => ({ ...prev, ...hyd }));
@@ -1164,6 +1170,8 @@ export default function LecturerAcademicEvaluation({
         }
       }
     } else {
+      setEvaluationProvider(null);
+      setEvaluationProvisional(false);
       setVivaQuestions([]);
       setAuditIntegrity(null);
       setAiVerdictText('');
@@ -1213,8 +1221,15 @@ export default function LecturerAcademicEvaluation({
         throw new Error('Dữ liệu thẩm định AI không tồn tại.');
       }
 
+      const provisional = aiData.ai_provider === 'rule_based' || aiData.evaluation_status === 'provisional';
+      setEvaluationProvider(aiData.ai_provider || null);
+      setEvaluationProvisional(provisional);
+      if (provisional) {
+        showToastNotification('Chưa có kết quả AI', 'Đang sử dụng gợi ý dự phòng; điểm không được tự động điền. Vui lòng đánh giá thủ công.', 'error');
+      }
+
       // 1. CẬP NHẬT TRỰC TIẾP VÀO STATE HIỂN THỊ ĐIỂM (Đảm bảo re-render ngay trong 1 lần bấm duy nhất)
-      if (applyScores) {
+      if (applyScores && !provisional) {
         isUserModifiedRef.current = true;
         const newScores: RubricScores = { ...scores };
         const newReasons: Record<string, string> = {};
@@ -1272,9 +1287,8 @@ export default function LecturerAcademicEvaluation({
       if (Array.isArray(aiData.viva_questions) && aiData.viva_questions.length > 0) {
         setVivaQuestions(aiData.viva_questions);
       }
-      if (aiData.audit_integrity) {
-        setAuditIntegrity(aiData.audit_integrity);
-      }
+      if (provisional) setAuditIntegrity(null);
+      else if (aiData.audit_integrity) setAuditIntegrity(aiData.audit_integrity);
 
       if (applyScores || hasAiEvaluationData) {
         const verdict = aiData.overall_verdict || aiData.ai_verdict || aiData.overall_feedback || '';
@@ -2035,6 +2049,12 @@ export default function LecturerAcademicEvaluation({
                 </p>
               </div>
 
+              {evaluationProvisional && (
+                <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs">
+                  AI chưa xác minh kết quả. Điểm và chỉ số minh bạch cần được giảng viên kiểm tra thủ công.
+                </div>
+              )}
+
               {/* Placeholder khi chưa bấm AI Grade */}
               {!hasAiEvaluationData && (
                 <div className="p-3.5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 flex items-center gap-2.5 text-xs text-slate-500 shrink-0">
@@ -2058,7 +2078,7 @@ export default function LecturerAcademicEvaluation({
                           {isAiRequired ? 'Kết Luận Thanh Tra & Vấn Đáp (AI Verdict)' : 'Nhận Xét & Đánh Giá Chuyên Môn (AI Verdict)'}
                         </span>
                         <span className="text-[10px] text-purple-600/80 font-medium">
-                          {isAiRequired ? 'Đối soát chéo & Thẩm định tự động Gemini' : 'Thẩm định mã nguồn tự động Gemini'}
+                          {evaluationProvisional ? 'Gợi ý dự phòng · Chưa xác minh' : evaluationProvider === 'ollama' ? 'Qwen AI · Local' : evaluationProvider === 'gemini' ? 'Gemini AI · Cloud' : 'Thẩm định tự động AI'}
                         </span>
                       </div>
                     </div>
@@ -2935,3 +2955,4 @@ export default function LecturerAcademicEvaluation({
     </div>
   );
 }
+
