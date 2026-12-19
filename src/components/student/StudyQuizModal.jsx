@@ -11,6 +11,13 @@ import {
 export default function StudyQuizModal({ planDayId, dayInfo, onClose, onSubmitted }) {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
+  const [generationSeconds, setGenerationSeconds] = useState(0);
+  useEffect(() => {
+    if (!generating) { setGenerationSeconds(0); return; }
+    const started = Date.now();
+    const timer = setInterval(() => setGenerationSeconds(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [generating]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [warning, setWarning] = useState(null);
@@ -68,7 +75,7 @@ export default function StudyQuizModal({ planDayId, dayInfo, onClose, onSubmitte
     }
   }, [planDayId]);
 
-  // 2. Trigger Gemini AI to generate questions for this day
+  // 2. Generate personalized questions with the configured AI provider
   const handleGenerateQuestions = async () => {
     try {
       setGenerating(true);
@@ -87,8 +94,9 @@ export default function StudyQuizModal({ planDayId, dayInfo, onClose, onSubmitte
       }
     } catch (err) {
       setError(
-        err.response?.data?.message ||
-        'Không thể tạo câu hỏi từ AI. Vui lòng thử lại sau.'
+        err.response?.data?.message === 'AI_GENERATION_FAILED' || err.code === 'ECONNABORTED'
+          ? 'AI chưa tạo được đủ 5 câu hợp lệ. Hãy thử lại sau hoặc chọn ngày học khác.'
+          : (err.response?.data?.message || 'Không thể tạo câu hỏi từ AI. Vui lòng thử lại sau.')
       );
     } finally {
       setGenerating(false);
@@ -290,7 +298,7 @@ export default function StudyQuizModal({ planDayId, dayInfo, onClose, onSubmitte
               <p style={{ color: 'var(--color-ink-muted, #64748b)', fontSize: '0.9375rem' }}>Đang tải bài học...</p>
             </div>
           ) : generating ? (
-            /* Gemini Generation Loading State */
+            /* AI Generation Loading State */
             <div style={{
               textAlign: 'center', padding: '60px 20px',
               backgroundColor: 'var(--color-primary-bg, #fff8f5)',
@@ -308,10 +316,10 @@ export default function StudyQuizModal({ planDayId, dayInfo, onClose, onSubmitte
                 AI đang sinh câu hỏi...
               </h3>
               <p style={{ fontSize: '0.875rem', color: 'var(--color-ink-muted, #64748b)', maxWidth: '460px', margin: '0 auto 20px', lineHeight: 1.6 }}>
-                Hệ thống đang đối chiếu kiến thức và tự động tạo ra 5 câu trắc nghiệm cá nhân hoá cùng công thức toán học chuẩn xác cho bạn. Quá trình này có thể mất vài giây.
+                Hệ thống đang tạo và kiểm tra 5 câu trắc nghiệm cá nhân hóa. Với AI chạy trên CPU, thao tác này có thể mất 1–3 phút. Không cần bấm tạo lại.
               </p>
               <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--color-primary, #f27024)' }}>
-                <RefreshCw size={16} className="animate-spin" /> Vui lòng chờ trong giây lát...
+                <RefreshCw size={16} className="animate-spin" /> Đã chờ {Math.floor(generationSeconds / 60)}:{String(generationSeconds % 60).padStart(2, '0')}
               </div>
             </div>
           ) : submissionResult ? (
@@ -538,6 +546,11 @@ export default function StudyQuizModal({ planDayId, dayInfo, onClose, onSubmitte
           ) : (
             /* Quiz Active: Taking the Quiz */
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {dayData?.generationSource === 'flashcard_bank' && (
+                <div role="status" style={{ padding: '10px 14px', borderRadius: 10, backgroundColor: 'var(--color-primary-bg)', color: 'var(--color-ink-muted)', fontSize: '0.85rem' }}>
+                  AI chưa tạo được bộ câu hỏi hợp lệ; bài luyện tập này sử dụng câu hỏi có sẵn đúng chủ đề.
+                </div>
+              )}
               {error && (
                 <div style={{
                   padding: '12px 16px', borderRadius: '12px',
