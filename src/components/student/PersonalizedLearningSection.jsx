@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import LearningService from '../../services/learning.service';
 import ClassService from '../../services/class.service';
@@ -15,6 +16,9 @@ import {
 
 export default function PersonalizedLearningSection() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const initialSubjectIdParam = searchParams.get('subjectId');
+  const initialDayParam = Number(searchParams.get('day')) || null;
 
   const [subjects, setSubjects] = useState([]);
   const [selectedSubjectId, setSelectedSubjectId] = useState('');
@@ -71,7 +75,8 @@ export default function PersonalizedLearningSection() {
         if (!cancelled) {
           setSubjects(list);
           if (list.length > 0) {
-            setSelectedSubjectId(list[0].id);
+            const matched = initialSubjectIdParam && list.find((s) => s.id === initialSubjectIdParam);
+            setSelectedSubjectId(matched ? matched.id : list[0].id);
           }
         }
       } catch (err) {
@@ -249,8 +254,11 @@ export default function PersonalizedLearningSection() {
         (d) => !d.isCompleted
       );
 
+      const matchedDay =
+        initialDayParam && resolvedDays.find((d) => d.day === initialDayParam);
+
       setSelectedDayNumber(
-        firstIncomplete ? firstIncomplete.day : 1
+        matchedDay ? matchedDay.day : firstIncomplete ? firstIncomplete.day : 1
       );
     } catch (err) {
       console.error('Load learning data error:', err);
@@ -258,7 +266,7 @@ export default function PersonalizedLearningSection() {
     } finally {
       setLoadingPlan(false);
     }
-  }, []);
+  }, [initialDayParam]);
 
   useEffect(() => {
     if (selectedSubjectId) {

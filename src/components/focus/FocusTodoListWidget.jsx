@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback, useMemo, memo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Check, X, Plus, ChevronDown, ChevronRight, ChevronUp, Sparkles,
-  BookmarkCheck
+  Play, ExternalLink, BookOpen, Layers
 } from 'lucide-react';
 import TodoService from '../../services/todo.service';
+import FocusPresetsPanel from './FocusPresetsPanel';
 
 /** Icon 6 chấm kéo thả (Grip dots: cố định kích thước 8px x 12px không bao giờ bị phóng to) */
 function GripDotsIcon({ className = 'text-white/35' }) {
@@ -64,6 +66,30 @@ function TreeBranchLIcon({ className = 'text-white/35' }) {
 
 const isUuid = (id) => typeof id === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
 
+const ACTIVITY_META = {
+  review: { label: 'Ôn tập', defaultMinutes: 25, badgeClass: 'bg-amber-500/20 text-amber-200 border-amber-400/30' },
+  practice: { label: 'Luyện tập', defaultMinutes: 30, badgeClass: 'bg-sky-500/20 text-sky-200 border-sky-400/30' },
+  diagnostic: { label: 'Khảo sát', defaultMinutes: 20, badgeClass: 'bg-purple-500/20 text-purple-200 border-purple-400/30' },
+};
+
+function getSuggestedMinutes(task, fallbackMinutes = 25) {
+  const act = task?.studyPlanDay?.activity || task?.activity;
+  if (task?.durationMinutes && Number(task.durationMinutes) >= 5) {
+    return Math.min(60, Math.max(10, Number(task.durationMinutes)));
+  }
+  if (act && ACTIVITY_META[act]) return ACTIVITY_META[act].defaultMinutes;
+  if (task?.flashcardDeck) return 15;
+  return fallbackMinutes;
+}
+
+function getTodayVN() {
+  try {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 /** Tách nhóm/cha từ description: [group:Tên Nhóm] Nội dung */
 function parseTodoItem(item) {
   let group = null;
@@ -73,7 +99,7 @@ function parseTodoItem(item) {
     group = match[1];
     cleanDesc = cleanDesc.replace(/^\[group:(.+?)\]\s*/, '');
   } else if (item.sourceType === 'STUDY_PLANNER') {
-    group = 'Study Planner';
+    group = 'EduX Study Plan';
   }
   return {
     ...item,
@@ -82,21 +108,14 @@ function parseTodoItem(item) {
   };
 }
 
-// Bộ nhiệm vụ mẫu chuẩn theo ảnh chụp người dùng gửi
-const SAMPLE_STUDY_TASKS = [
-  { id: 'sample-1', title: 'Say Hi', status: 'COMPLETED', group: null, priority: 'MEDIUM' },
-  { id: 'sample-2', title: 'Timer', status: 'COMPLETED', group: 'Study Mode', priority: 'MEDIUM' },
-  { id: 'sample-3', title: 'To-Do-List', status: 'TODO', group: 'Study Mode', priority: 'MEDIUM' },
-  { id: 'sample-4', title: 'Atmosphere', status: 'TODO', group: 'Study Mode', priority: 'MEDIUM' },
-  { id: 'sample-5', title: 'Playlist', status: 'TODO', group: 'Study Mode', priority: 'MEDIUM' },
-  { id: 'sample-6', title: 'Journal', status: 'TODO', group: 'Study Mode', priority: 'MEDIUM' },
-];
-
 function FocusTodoListWidget({
   activeTodoId,
+  hasActiveSession = false,
   onSelectTodo,
+  onQuickStartTodo,
   onSessionTodoChange,
 }) {
+  const navigate = useNavigate();
   const [todos, setTodos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [collapsedGroups, setCollapsedGroups] = useState({});
@@ -125,11 +144,13 @@ function FocusTodoListWidget({
   const [extraGroups, setExtraGroups] = useState(() => {
     try {
       const stored = localStorage.getItem('focus_room_extra_groups');
-      return stored ? JSON.parse(stored) : ['Study Mode'];
+      return stored ? JSON.parse(stored) : [];
     } catch {
-      return ['Study Mode'];
+      return [];
     }
   });
+  const [startingPlanId, setStartingPlanId] = useState(null);
+  const [showEduxToday, setShowEduxToday] = useState(true);
 
   // State thêm nhiệm vụ con / nhiệm vụ mới
   const [isAddingTask, setIsAddingTask] = useState(false);
@@ -151,39 +172,46 @@ function FocusTodoListWidget({
     }
   });
 
-  // Tải danh sách todo từ backend (có fallback local storage)
+  // Tải danh sách todo từ backend (có fallback local storage khi offline)
   const loadTodos = useCallback(async () => {
     try {
       const res = await TodoService.list({ limit: 100 });
       const items = res.data?.items || [];
-      if (items.length === 0) {
-        const saved = localStorage.getItem('focus_room_local_todos');
-        if (saved) {
-          setTodos(JSON.parse(saved).map(parseTodoItem));
-        } else {
-          // Mặc định nạp bộ mẫu chuẩn ảnh nếu danh sách hoàn toàn trống
-          setTodos(SAMPLE_STUDY_TASKS.map(parseTodoItem));
-          localStorage.setItem('focus_room_local_todos', JSON.stringify(SAMPLE_STUDY_TASKS));
-        }
-      } else {
-        setTodos(items.map(parseTodoItem));
-      }
+      setTodos(items.map(parseTodoItem));
+      try {
+        localStorage.setItem('focus_room_local_todos', JSON.stringify(items));
+      } catch {}
     } catch (err) {
       console.warn('Backend Todo list không khả dụng, dùng dữ liệu lưu trữ nội bộ:', err);
       const saved = localStorage.getItem('focus_room_local_todos');
       if (saved) {
         setTodos(JSON.parse(saved).map(parseTodoItem));
       } else {
-        setTodos(SAMPLE_STUDY_TASKS.map(parseTodoItem));
+        setTodos([]);
       }
     } finally {
       setLoading(false);
     }
   }, []);
 
+  // Tải gợi ý Study Planner 7 ngày
+  const loadSuggestions = useCallback(async () => {
+    setLoadingSuggestions(true);
+    try {
+      const res = await TodoService.getStudyPlanSuggestions();
+      setSuggestions(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      console.error('Lỗi tải gợi ý Study Plan:', err);
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  }, []);
+
+  // Nạp đồng thời Todo + Gợi ý EduX ngay khi mở Focus Room
   useEffect(() => {
     loadTodos();
-  }, [loadTodos]);
+    loadSuggestions();
+  }, [loadTodos, loadSuggestions]);
 
   // Đồng bộ lưu trữ offline mỗi khi todos thay đổi
   const syncLocalTodos = (newTodos) => {
@@ -192,24 +220,96 @@ function FocusTodoListWidget({
     } catch { }
   };
 
-  // Tải gợi ý Study Planner khi mở Presets
-  const loadSuggestions = useCallback(async () => {
-    setLoadingSuggestions(true);
-    try {
-      const res = await TodoService.getStudyPlanSuggestions();
-      setSuggestions(res.data || []);
-    } catch (err) {
-      console.error('Lỗi tải gợi ý Study Plan:', err);
-    } finally {
-      setLoadingSuggestions(false);
-    }
-  }, []);
-
   useEffect(() => {
     if (showPresets) {
       loadSuggestions();
     }
   }, [showPresets, loadSuggestions]);
+
+  // Gợi ý "EduX Hôm nay": các ngày Study Plan chưa thêm vào To-Do, ưu tiên ngày hôm nay / gần nhất
+  const eduxTodaySuggestions = useMemo(() => {
+    const today = getTodayVN();
+    const unadded = suggestions.filter((s) => !s.todoId);
+    if (unadded.length === 0) return [];
+    const sorted = [...unadded].sort((a, b) => {
+      const aToday = a.studyDate === today ? 0 : a.studyDate && a.studyDate < today ? 1 : 2;
+      const bToday = b.studyDate === today ? 0 : b.studyDate && b.studyDate < today ? 1 : 2;
+      if (aToday !== bToday) return aToday - bToday;
+      return (a.day || 0) - (b.day || 0);
+    });
+    return sorted.slice(0, 3);
+  }, [suggestions]);
+
+  // Mở bài học trực tiếp (1-click Actionable Todo)
+  const handleOpenResource = useCallback(
+    (task, e) => {
+      e?.stopPropagation();
+      if (task.studyPlanDay) {
+        const params = new URLSearchParams();
+        if (task.subject?.id) params.set('subjectId', task.subject.id);
+        if (task.studyPlanDay.day) params.set('day', String(task.studyPlanDay.day));
+        if (task.studyPlanDay.id) params.set('planDayId', task.studyPlanDay.id);
+        navigate(`/student/study-plan?${params.toString()}`);
+        return;
+      }
+      if (task.flashcardDeck?.id) {
+        navigate(`/student/flashcards/${task.flashcardDeck.id}/study`);
+        return;
+      }
+      if (task.subject?.id) {
+        navigate(`/student/study-plan?subjectId=${task.subject.id}`);
+      }
+    },
+    [navigate]
+  );
+
+  // Bắt đầu nhanh phiên Focus cho 1 Todo có sẵn (tự gợi ý thời lượng & mục tiêu)
+  const handleQuickStartTask = useCallback(
+    (task, e) => {
+      e?.stopPropagation();
+      if (!isUuid(task.id)) return;
+      if (onQuickStartTodo) {
+        onQuickStartTodo({
+          todoId: task.id,
+          goalTitle: task.topic?.name || task.title,
+          focusMinutes: getSuggestedMinutes(task),
+        });
+      } else {
+        onSelectTodo?.(task.id);
+      }
+    },
+    [onQuickStartTodo, onSelectTodo]
+  );
+
+  // 1 chạm từ thẻ "EduX Hôm nay": tạo Todo từ Study Plan rồi chạy phiên Focus luôn
+  const handleStartFromSuggestion = useCallback(
+    async (item, e) => {
+      e?.stopPropagation();
+      if (startingPlanId) return;
+      setStartingPlanId(item.planDayId);
+      try {
+        const res = await TodoService.createFromStudyPlan(item.planDayId);
+        const createdTodo = res.data?.todo;
+        await Promise.all([loadTodos(), loadSuggestions()]);
+        if (createdTodo?.id) {
+          if (onQuickStartTodo && !hasActiveSession) {
+            onQuickStartTodo({
+              todoId: createdTodo.id,
+              goalTitle: item.topic?.name || createdTodo.title,
+              focusMinutes: getSuggestedMinutes(item),
+            });
+          } else {
+            onSelectTodo?.(createdTodo.id);
+          }
+        }
+      } catch (err) {
+        console.error('Lỗi bắt đầu học từ gợi ý EduX:', err);
+      } finally {
+        setStartingPlanId(null);
+      }
+    },
+    [startingPlanId, loadTodos, loadSuggestions, onQuickStartTodo, hasActiveSession, onSelectTodo]
+  );
 
   // Phân loại Todos theo Cây Phân Cấp (Hierarchical Nested Groups & Tasks)
   const { standaloneTasks, groupedTasks, totalCount, completedCount } = useMemo(() => {
@@ -388,30 +488,57 @@ function FocusTodoListWidget({
     setNewGroupName('');
   };
 
-  // Nạp bộ mẫu chuẩn theo ảnh (1 chạm)
-  const handleLoadSample = () => {
-    setTodos(SAMPLE_STUDY_TASKS.map(parseTodoItem));
-    syncLocalTodos(SAMPLE_STUDY_TASKS);
-    setExtraGroups(['Study Mode']);
-    localStorage.setItem('focus_room_extra_groups', JSON.stringify(['Study Mode']));
-    setShowPresets(false);
-  };
-
   // Thêm gợi ý từ Study Planner 7 ngày
   const handleAddFromPlan = async (planDayId) => {
     try {
       await TodoService.createFromStudyPlan(planDayId);
-      await loadTodos();
-      await loadSuggestions();
+      await Promise.all([loadTodos(), loadSuggestions()]);
     } catch (err) {
       console.error('Lỗi thêm gợi ý Study Plan vào Todo:', err);
     }
   };
 
-  // Lưu To-Do-List hiện tại thành Preset
-  const handleSaveAsPreset = () => {
-    const name = window.prompt('Nhập tên cho Preset này:', 'Study Session Preset');
-    if (!name || !name.trim()) return;
+  // Thêm hàng loạt nhiều ngày Study Plan
+  const handleBulkAddFromPlan = async (planDayIds = []) => {
+    if (!planDayIds.length) return;
+    await Promise.allSettled(planDayIds.map((id) => TodoService.createFromStudyPlan(id)));
+    await Promise.all([loadTodos(), loadSuggestions()]);
+  };
+
+  // Thêm Todo từ Chủ đề cần ôn hoặc Flashcard Deck (có thể bắt đầu phiên học luôn)
+  const handleAddResourceTodo = async (payload, autoStartMinutes = null) => {
+    let createdTodo = null;
+    try {
+      const res = await TodoService.create(payload);
+      createdTodo = res.data;
+      await loadTodos();
+    } catch (err) {
+      const existingId = err?.response?.data?.data?.existingId;
+      if (existingId) {
+        createdTodo = { id: existingId, title: payload.title };
+      } else {
+        console.error('Lỗi thêm gợi ý EduX vào Todo:', err);
+        return;
+      }
+    }
+
+    if (autoStartMinutes && createdTodo?.id) {
+      if (onQuickStartTodo && !hasActiveSession) {
+        onQuickStartTodo({
+          todoId: createdTodo.id,
+          goalTitle: payload.title,
+          focusMinutes: autoStartMinutes,
+        });
+      } else {
+        onSelectTodo?.(createdTodo.id);
+      }
+    }
+  };
+
+  // Lưu To-Do-List hiện tại thành Preset (inline, không dùng prompt/alert)
+  const handleSaveAsPreset = (name) => {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return;
 
     const presetTasks = todos.map((t) => ({
       title: t.title,
@@ -419,24 +546,35 @@ function FocusTodoListWidget({
       priority: t.priority,
     }));
 
-    const nextPresets = [...customPresets, { id: Date.now(), name: name.trim(), tasks: presetTasks }];
+    const nextPresets = [...customPresets, { id: Date.now(), name: cleanName, tasks: presetTasks }];
     setCustomPresets(nextPresets);
-    localStorage.setItem('focus_todo_presets', JSON.stringify(nextPresets));
-    alert(`Đã lưu preset "${name.trim()}" thành công!`);
+    try {
+      localStorage.setItem('focus_todo_presets', JSON.stringify(nextPresets));
+    } catch {}
+  };
+
+  // Xoá Custom Preset
+  const handleDeletePreset = (presetId) => {
+    const nextPresets = customPresets.filter((p) => p.id !== presetId);
+    setCustomPresets(nextPresets);
+    try {
+      localStorage.setItem('focus_todo_presets', JSON.stringify(nextPresets));
+    } catch {}
   };
 
   // Áp dụng Preset
   const handleApplyPreset = async (preset) => {
     if (!preset.tasks || preset.tasks.length === 0) return;
     try {
-      for (const t of preset.tasks) {
-        const description = t.group ? `[group:${t.group}]` : undefined;
-        await TodoService.create({
-          title: t.title,
-          description,
-          priority: t.priority || 'MEDIUM',
-        });
-      }
+      await Promise.allSettled(
+        preset.tasks.map((t) =>
+          TodoService.create({
+            title: t.title,
+            description: t.group ? `[group:${t.group}]` : undefined,
+            priority: t.priority || 'MEDIUM',
+          })
+        )
+      );
       await loadTodos();
       setShowPresets(false);
     } catch (err) {
@@ -538,276 +676,386 @@ function FocusTodoListWidget({
 
         {/* Danh sách nhiệm vụ lồng nhau (Hierarchical Tree View List) */}
         <div
-          className="max-h-[340px] overflow-y-auto space-y-1 pr-1 font-sans"
+          className="max-h-[380px] overflow-y-auto space-y-1.5 pr-1 font-sans"
           style={{
             scrollbarWidth: 'thin',
             scrollbarColor: 'rgba(255,255,255,0.15) transparent',
           }}
         >
+          {/* ── THẺ GỢI Ý "EDUX HÔM NAY" (Hướng 1 & 2) ── */}
+          {eduxTodaySuggestions.length > 0 && (
+            <div className="mb-2 rounded-xl border border-amber-400/25 bg-gradient-to-br from-amber-500/12 via-purple-500/10 to-teal-500/10 p-2.5">
+              <div
+                onClick={() => setShowEduxToday((v) => !v)}
+                className="flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Sparkles size={13} className="text-amber-300 shrink-0" />
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-amber-200 truncate">
+                    EduX Hôm nay
+                  </span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.2 rounded-full bg-amber-400/20 text-amber-200">
+                    {eduxTodaySuggestions.length}
+                  </span>
+                </div>
+                <span className="text-white/50">
+                  {showEduxToday ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+                </span>
+              </div>
+
+              {showEduxToday && (
+                <div className="mt-2 space-y-1.5">
+                  {eduxTodaySuggestions.map((item) => {
+                    const meta = ACTIVITY_META[item.activity] || ACTIVITY_META.review;
+                    const mins = getSuggestedMinutes(item);
+                    const isStarting = startingPlanId === item.planDayId;
+                    return (
+                      <div
+                        key={item.planDayId}
+                        className="rounded-lg bg-black/25 hover:bg-black/35 border border-white/10 px-2.5 py-2 transition"
+                      >
+                        <div className="flex items-center justify-between gap-1.5 mb-1">
+                          <div className="flex items-center gap-1 min-w-0 flex-wrap">
+                            {item.subject?.code && (
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 leading-none">
+                                {item.subject.code}
+                              </span>
+                            )}
+                            <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border leading-none ${meta.badgeClass}`}>
+                              {meta.label} · N{item.day}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-white/50 font-mono shrink-0">
+                            {mins}p
+                          </span>
+                        </div>
+
+                        <p
+                          className="text-xs font-medium text-white/90 truncate"
+                          title={item.topic?.name || item.reason}
+                        >
+                          {item.topic?.name || item.reason || 'Nhiệm vụ học tập cá nhân hóa'}
+                        </p>
+
+                        <div className="mt-1.5 flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleAddFromPlan(item.planDayId)}
+                            className="text-[10px] font-semibold text-white/70 hover:text-white bg-white/10 hover:bg-white/15 px-2 py-0.5 rounded-md transition cursor-pointer"
+                            title="Thêm vào danh sách To-Do"
+                          >
+                            + To-Do
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(startingPlanId)}
+                            onClick={(e) => handleStartFromSuggestion(item, e)}
+                            className="flex items-center gap-1 text-[10px] font-bold text-[#181226] bg-[#2dd4bf] hover:bg-[#5eead4] px-2 py-0.5 rounded-md transition active:scale-95 disabled:opacity-50 cursor-pointer"
+                            title={`Tạo To-Do và bắt đầu phiên tập trung ${mins} phút`}
+                          >
+                            <Play size={10} fill="currentColor" />
+                            <span>{isStarting ? 'Đang mở...' : `Học ngay (${mins}p)`}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+
           {loading ? (
             <div className="py-6 text-center text-xs text-white/40">Đang tải danh sách...</div>
           ) : todos.length === 0 && Object.keys(groupedTasks).length === 0 ? (
-            <div className="py-7 text-center text-xs text-white/40 italic">
-              Chưa có nhiệm vụ nào.<br />
+            <div className="py-5 text-center text-xs text-white/45 space-y-2">
+              <p className="italic">Chưa có nhiệm vụ nào trong To-Do.</p>
+              <button
+                type="button"
+                onClick={() => navigate('/student/study-plan')}
+                className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-300 hover:text-amber-200 bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/25 px-3 py-1 rounded-full transition cursor-pointer"
+              >
+                <Sparkles size={12} />
+                <span>Mở EduX Study Plan</span>
+                <ExternalLink size={11} />
+              </button>
             </div>
           ) : (
             <>
-              {/* 1. Nhiệm vụ độc lập cấp cao nhất (ví dụ: Say Hi) */}
-              {standaloneTasks.map((task) => {
-                const isCompleted = task.status === 'COMPLETED';
-                const isLinked = activeTodoId === task.id;
+              {/* Hàm render 1 dòng Todo dùng chung (có badge EduX + 1-click Mở bài / Chạy Pomodoro) */}
+              {(() => {
+                const renderTaskRow = (task, nested = false) => {
+                  const isCompleted = task.status === 'COMPLETED';
+                  const isLinked = activeTodoId === task.id;
+                  const actMeta = task.studyPlanDay?.activity
+                    ? ACTIVITY_META[task.studyPlanDay.activity]
+                    : null;
+                  const hasResource = Boolean(task.studyPlanDay || task.flashcardDeck || task.subject);
+                  const resourceLabel = task.studyPlanDay
+                    ? 'Làm bài'
+                    : task.flashcardDeck
+                      ? 'Ôn thẻ'
+                      : 'EduX';
+                  const suggestedMins = getSuggestedMinutes(task);
+                  const showMetaRow = Boolean(
+                    task.subject || task.studyPlanDay || task.flashcardDeck || (isLinked && hasActiveSession)
+                  );
 
-                return (
-                  <div
-                    key={task.id}
-                    onClick={() => handleSelectTask(task.id)}
-                    className={`
-                      group relative flex items-center justify-between gap-2 py-1.5 px-1 rounded-lg
-                      transition-colors cursor-pointer
-                      ${isLinked ? 'bg-white/10' : 'hover:bg-white/5'}
-                    `}
-                  >
-                    <div className="flex items-center gap-2 min-w-0 flex-1">
-                      {/* Grip icon 6 chấm (cố định kích thước nhỏ gọn 8x12px) */}
-                      <GripDotsIcon />
-
-                      {/* Checkbox vuông bo tròn viền trắng */}
-                      <button
-                        type="button"
-                        onClick={(e) => handleToggleStatus(task, e)}
-                        style={{
-                          width: '16px',
-                          height: '16px',
-                          minWidth: '16px',
-                          minHeight: '16px',
-                          flexShrink: 0,
-                        }}
-                        className={`
-                          rounded flex items-center justify-center transition-all cursor-pointer
-                          ${isCompleted
-                            ? 'bg-[#2dd4bf] border border-[#2dd4bf] shadow-sm text-[#181226]'
-                            : 'border-[1.5px] border-white/50 bg-transparent hover:border-white'
-                          }
-                        `}
-                      >
-                        {isCompleted && <Check size={11} strokeWidth={3} />}
-                      </button>
-
-                      {/* Title: Say Hi */}
-                      <span
-                        className={`
-                          text-sm truncate select-none leading-none
-                          ${isCompleted
-                            ? 'line-through text-[#2dd4bf]'
-                            : 'text-white/90 group-hover:text-white'
-                          }
-                        `}
-                        title={task.title}
-                      >
-                        {task.title}
-                      </span>
-                    </div>
-
-                    {/* Nút xoá ✕ */}
-                    <button
-                      type="button"
-                      onClick={(e) => handleDeleteTask(task.id, e)}
-                      title="Xoá nhiệm vụ"
-                      className="text-white/25 hover:text-white transition p-0.5"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                );
-              })}
-
-              {/* 2. Nhóm nhiệm vụ cấp cha & Các nhiệm vụ con phân nhánh (Tree View) */}
-              {Object.entries(groupedTasks).map(([groupName, groupItems]) => {
-                const isCollapsed = collapsedGroups[groupName];
-                const groupCompleted = groupItems.filter((t) => t.status === 'COMPLETED').length;
-
-                return (
-                  <div key={groupName} className="pt-0.5">
-                    {/* Header Nhóm (ví dụ: Study Mode (1/5) ✕) */}
+                  return (
                     <div
-                      onClick={() => toggleGroupCollapse(groupName)}
-                      className="group flex items-center justify-between gap-2 py-1.5 px-1 rounded-lg hover:bg-white/5 cursor-pointer text-white/90"
+                      key={task.id}
+                      onClick={() => handleSelectTask(task.id)}
+                      className={`
+                        group relative rounded-lg transition-colors cursor-pointer
+                        ${nested ? 'py-1.5 pl-4 pr-1' : 'py-1.5 px-1'}
+                        ${isLinked
+                          ? 'bg-teal-400/15 ring-1 ring-teal-400/35'
+                          : 'hover:bg-white/5'
+                        }
+                      `}
                     >
-                      <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                        {/* Grip icon 6 chấm */}
-                        <GripDotsIcon />
+                      <div className="flex items-center justify-between gap-1.5">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                          {nested && <TreeBranchLIcon />}
+                          <GripDotsIcon />
 
-                        {/* Mũi tên thu gọn / mở rộng */}
-                        <span className="shrink-0 text-white/60">
-                          {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
-                        </span>
-
-                        {/* Tên nhóm: Study Mode */}
-                        <span className="text-sm font-semibold text-white truncate">
-                          {groupName}
-                        </span>
-                      </div>
-
-                      {/* Phía bên phải: (1/5) và nút xoá ✕ */}
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-white/45 font-mono tabular-nums">
-                          ({groupCompleted}/{groupItems.length})
-                        </span>
-
-                        <div className="flex items-center gap-1">
-                          {/* Nút thêm nhánh con vào nhóm */}
+                          {/* Checkbox vuông bo viền */}
                           <button
                             type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setNewTaskGroup(groupName);
-                              setIsAddingTask(true);
+                            onClick={(e) => handleToggleStatus(task, e)}
+                            style={{
+                              width: '16px',
+                              height: '16px',
+                              minWidth: '16px',
+                              minHeight: '16px',
+                              flexShrink: 0,
                             }}
-                            title={`Thêm nhánh con vào ${groupName}`}
-                            className="opacity-60 hover:opacity-100 text-white/50 hover:text-white p-0.5 transition"
+                            className={`
+                              rounded flex items-center justify-center transition-all cursor-pointer
+                              ${isCompleted
+                                ? 'bg-[#2dd4bf] border border-[#2dd4bf] shadow-sm text-[#181226]'
+                                : 'border-[1.5px] border-white/50 bg-transparent hover:border-white'
+                              }
+                            `}
                           >
-                            <Plus size={13} />
+                            {isCompleted && <Check size={11} strokeWidth={3} />}
                           </button>
 
-                          {/* Nút xoá nhóm ✕ */}
+                          {/* Chấm ưu tiên cao */}
+                          {!isCompleted && task.priority === 'HIGH' && (
+                            <span
+                              className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+                              title="Ưu tiên cao"
+                            />
+                          )}
+
+                          {/* Tiêu đề nhiệm vụ */}
+                          <span
+                            className={`
+                              text-sm truncate select-none leading-snug
+                              ${isCompleted
+                                ? 'line-through text-[#2dd4bf]'
+                                : 'text-white/90 group-hover:text-white'
+                              }
+                            `}
+                            title={task.title}
+                          >
+                            {task.title}
+                          </span>
+                        </div>
+
+                        {/* Nút hành động nhanh (Play / Xoá) */}
+                        <div className="flex items-center gap-0.5 shrink-0">
+                          {!isCompleted && !hasActiveSession && isUuid(task.id) && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleQuickStartTask(task, e)}
+                              title={`Bắt đầu phiên tập trung (${suggestedMins} phút)`}
+                              className="opacity-70 group-hover:opacity-100 text-teal-300 hover:text-[#181226] hover:bg-teal-300 rounded p-1 transition cursor-pointer"
+                            >
+                              <Play size={11} fill="currentColor" />
+                            </button>
+                          )}
+
                           <button
                             type="button"
-                            onClick={(e) => handleDeleteGroup(groupName, e)}
-                            title={`Xoá nhóm ${groupName}`}
-                            className="text-white/25 hover:text-white transition p-0.5"
+                            onClick={(e) => handleDeleteTask(task.id, e)}
+                            title="Xoá nhiệm vụ"
+                            className="text-white/25 hover:text-white transition p-0.5 cursor-pointer"
                           >
                             <X size={14} />
                           </button>
                         </div>
                       </div>
-                    </div>
 
-                    {/* Danh sách nhiệm vụ con phân nhánh (Nested Tasks với L-Branch └) */}
-                    {!isCollapsed && (
-                      <div className="space-y-0.5 mt-0.5">
-                        {groupItems.length === 0 ? (
-                          <div
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setNewTaskGroup(groupName);
-                              setIsAddingTask(true);
-                            }}
-                            className="pl-5 py-1 text-xs text-white/35 italic hover:text-white/60 cursor-pointer flex items-center gap-1"
-                          >
-                            <TreeBranchLIcon />
-                            <span>+ Thêm nhiệm vụ vào {groupName}...</span>
+                      {/* Dòng badge ngữ cảnh EduX + nút 1 chạm mở bài học */}
+                      {showMetaRow && (
+                        <div className={`mt-1 flex items-center justify-between gap-1.5 flex-wrap ${nested ? 'pl-8' : 'pl-6'}`}>
+                          <div className="flex items-center gap-1 flex-wrap min-w-0">
+                            {isLinked && hasActiveSession && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-teal-400/20 text-teal-200 border border-teal-400/35 leading-none">
+                                Đang học
+                              </span>
+                            )}
+                            {task.subject && (
+                              <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 border border-indigo-400/30 leading-none truncate max-w-[90px]">
+                                {task.subject.code || task.subject.name}
+                              </span>
+                            )}
+                            {actMeta && task.studyPlanDay && (
+                              <span className={`text-[9px] font-semibold px-1.5 py-0.5 rounded border leading-none ${actMeta.badgeClass}`}>
+                                {actMeta.label} · N{task.studyPlanDay.day}
+                              </span>
+                            )}
+                            {task.studyPlanDay?.submitted && (
+                              <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 leading-none">
+                                Đã nộp
+                              </span>
+                            )}
+                            {task.flashcardDeck && (
+                              <span className="inline-flex items-center gap-0.5 text-[9px] font-semibold px-1.5 py-0.5 rounded bg-purple-500/25 text-purple-200 border border-purple-400/30 leading-none">
+                                <Layers size={9} />
+                                Flashcard
+                              </span>
+                            )}
                           </div>
-                        ) : (
-                          groupItems.map((task) => {
-                            const isCompleted = task.status === 'COMPLETED';
-                            const isLinked = activeTodoId === task.id;
 
-                            return (
-                              <div
-                                key={task.id}
-                                onClick={() => handleSelectTask(task.id)}
-                                className={`
-                                  group relative flex items-center justify-between gap-2 py-1 pl-4 pr-1 rounded-lg
-                                  transition-colors cursor-pointer
-                                  ${isLinked ? 'bg-white/10' : 'hover:bg-white/5'}
-                                `}
-                              >
-                                <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                                  {/* Đường nhánh cây hình chữ L (Tree Branch └) */}
-                                  <TreeBranchLIcon />
+                          {hasResource && (
+                            <button
+                              type="button"
+                              onClick={(e) => handleOpenResource(task, e)}
+                              title={`Mở ${resourceLabel} ngay`}
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-200 hover:text-white bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/30 px-1.5 py-0.5 rounded-md transition cursor-pointer shrink-0"
+                            >
+                              {task.flashcardDeck ? <Layers size={10} /> : <BookOpen size={10} />}
+                              <span>{resourceLabel}</span>
+                              <ExternalLink size={9} />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                };
 
-                                  {/* Grip icon 6 chấm */}
-                                  <GripDotsIcon />
+                return (
+                  <>
+                    {/* 1. Nhiệm vụ độc lập cấp cao nhất */}
+                    {standaloneTasks.map((task) => renderTaskRow(task, false))}
 
-                                  {/* Checkbox vuông bo viền */}
-                                  <button
-                                    type="button"
-                                    onClick={(e) => handleToggleStatus(task, e)}
-                                    style={{
-                                      width: '16px',
-                                      height: '16px',
-                                      minWidth: '16px',
-                                      minHeight: '16px',
-                                      flexShrink: 0,
-                                    }}
-                                    className={`
-                                      rounded flex items-center justify-center transition-all cursor-pointer
-                                      ${isCompleted
-                                        ? 'bg-[#2dd4bf] border border-[#2dd4bf] shadow-sm text-[#181226]'
-                                        : 'border-[1.5px] border-white/50 bg-transparent hover:border-white'
-                                      }
-                                    `}
-                                  >
-                                    {isCompleted && (
-                                      <Check size={11} strokeWidth={3} />
-                                    )}
-                                  </button>
+                    {/* 2. Nhóm nhiệm vụ cấp cha & Các nhiệm vụ con phân nhánh (Tree View) */}
+                    {Object.entries(groupedTasks).map(([groupName, groupItems]) => {
+                      const isCollapsed = collapsedGroups[groupName];
+                      const groupCompleted = groupItems.filter((t) => t.status === 'COMPLETED').length;
+                      const isEduxGroup = groupName === 'EduX Study Plan';
 
-                                  {/* Tiêu đề nhiệm vụ con: Timer, To-Do-List, Atmosphere... */}
-                                  <span
-                                    className={`
-                                      text-sm truncate select-none leading-none
-                                      ${isCompleted
-                                        ? 'line-through text-[#2dd4bf]'
-                                        : 'text-white/90 group-hover:text-white'
-                                      }
-                                    `}
-                                    title={task.title}
-                                  >
-                                    {task.title}
-                                  </span>
-                                </div>
+                      return (
+                        <div key={groupName} className="pt-0.5">
+                          {/* Header Nhóm */}
+                          <div
+                            onClick={() => toggleGroupCollapse(groupName)}
+                            className="group flex items-center justify-between gap-2 py-1.5 px-1 rounded-lg hover:bg-white/5 cursor-pointer text-white/90"
+                          >
+                            <div className="flex items-center gap-1.5 min-w-0 flex-1">
+                              <GripDotsIcon />
+                              <span className="shrink-0 text-white/60">
+                                {isCollapsed ? <ChevronRight size={14} /> : <ChevronDown size={14} />}
+                              </span>
+                              {isEduxGroup && <Sparkles size={13} className="text-amber-300 shrink-0" />}
+                              <span className={`text-sm font-semibold truncate ${isEduxGroup ? 'text-amber-100' : 'text-white'}`}>
+                                {groupName}
+                              </span>
+                            </div>
 
-                                {/* Nút xoá ✕ */}
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs text-white/45 font-mono tabular-nums">
+                                ({groupCompleted}/{groupItems.length})
+                              </span>
+
+                              <div className="flex items-center gap-1">
                                 <button
                                   type="button"
-                                  onClick={(e) => handleDeleteTask(task.id, e)}
-                                  title="Xoá nhiệm vụ"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setNewTaskGroup(groupName);
+                                    setIsAddingTask(true);
+                                  }}
+                                  title={`Thêm nhánh con vào ${groupName}`}
+                                  className="opacity-60 hover:opacity-100 text-white/50 hover:text-white p-0.5 transition"
+                                >
+                                  <Plus size={13} />
+                                </button>
+
+                                <button
+                                  type="button"
+                                  onClick={(e) => handleDeleteGroup(groupName, e)}
+                                  title={`Xoá nhóm ${groupName}`}
                                   className="text-white/25 hover:text-white transition p-0.5"
                                 >
                                   <X size={14} />
                                 </button>
                               </div>
-                            );
-                          })
-                        )}
+                            </div>
+                          </div>
 
-                        {/* Inline input thêm nhiệm vụ con vào nhóm */}
-                        {isAddingTask && newTaskGroup === groupName && (
-                          <form onSubmit={handleCreateTask} className="pl-4 pr-1 py-1 flex items-center gap-1.5 animate-fade-in">
-                            <TreeBranchLIcon />
-                            <GripDotsIcon />
-                            <div
-                              style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
-                              className="rounded border border-dashed border-white/40 shrink-0"
-                            />
-                            <input
-                              type="text"
-                              autoFocus
-                              value={newTaskTitle}
-                              onChange={(e) => setNewTaskTitle(e.target.value)}
-                              placeholder={`Thêm vào ${groupName}... (Enter)`}
-                              className="flex-1 bg-black/40 border border-teal-400/60 rounded px-2 py-0.5 text-xs text-white placeholder-white/40 outline-none"
-                            />
-                            <button type="submit" className="text-xs text-teal-300 font-bold hover:text-white px-1">Lưu</button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setIsAddingTask(false);
-                                setNewTaskTitle('');
-                                setNewTaskGroup('');
-                              }}
-                              className="text-white/40 hover:text-white"
-                            >
-                              <X size={13} />
-                            </button>
-                          </form>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                          {/* Danh sách nhiệm vụ con phân nhánh (Nested Tasks với L-Branch └) */}
+                          {!isCollapsed && (
+                            <div className="space-y-0.5 mt-0.5">
+                              {groupItems.length === 0 ? (
+                                <div
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setNewTaskGroup(groupName);
+                                    setIsAddingTask(true);
+                                  }}
+                                  className="pl-5 py-1 text-xs text-white/35 italic hover:text-white/60 cursor-pointer flex items-center gap-1"
+                                >
+                                  <TreeBranchLIcon />
+                                  <span>+ Thêm nhiệm vụ vào {groupName}...</span>
+                                </div>
+                              ) : (
+                                groupItems.map((task) => renderTaskRow(task, true))
+                              )}
+
+                              {/* Inline input thêm nhiệm vụ con vào nhóm */}
+                              {isAddingTask && newTaskGroup === groupName && (
+                                <form onSubmit={handleCreateTask} className="pl-4 pr-1 py-1 flex items-center gap-1.5 animate-fade-in">
+                                  <TreeBranchLIcon />
+                                  <GripDotsIcon />
+                                  <div
+                                    style={{ width: '16px', height: '16px', minWidth: '16px', minHeight: '16px' }}
+                                    className="rounded border border-dashed border-white/40 shrink-0"
+                                  />
+                                  <input
+                                    type="text"
+                                    autoFocus
+                                    value={newTaskTitle}
+                                    onChange={(e) => setNewTaskTitle(e.target.value)}
+                                    placeholder={`Thêm vào ${groupName}... (Enter)`}
+                                    className="flex-1 bg-black/40 border border-teal-400/60 rounded px-2 py-0.5 text-xs text-white placeholder-white/40 outline-none"
+                                  />
+                                  <button type="submit" className="text-xs text-teal-300 font-bold hover:text-white px-1">Lưu</button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setIsAddingTask(false);
+                                      setNewTaskTitle('');
+                                      setNewTaskGroup('');
+                                    }}
+                                    className="text-white/40 hover:text-white"
+                                  >
+                                    <X size={13} />
+                                  </button>
+                                </form>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </>
                 );
-              })}
+              })()}
             </>
           )}
 
@@ -915,179 +1163,24 @@ function FocusTodoListWidget({
         </div>
       </div>
 
-      {/* ── BẢNG PRESETS VINTAGE PAPER NOTE (Mở ra bên trái To-Do-List) ── */}
+      {/* ── BẢNG PRESETS & GỢI Ý EDUX (Mở ra bên trái To-Do-List) ── */}
       {showPresets && (
-        <div
-          className="
-            absolute right-[335px] sm:right-[365px] top-0 z-50
-            w-[320px] sm:w-[350px]
-            rounded-3xl
-            border border-[#decaba]
-            bg-[#faf5eb]
-            text-[#45362e]
-            shadow-2xl
-            animate-fade-in
-            select-none
-            overflow-hidden
-          "
-          style={{
-            padding: '24px 24px 20px 24px',
-            boxShadow: '0 24px 48px -12px rgba(20,10,5,.4), 0 4px 12px rgba(0,0,0,.1)',
-            maxHeight: 'calc(100vh - 120px)',
-          }}
-        >
-          {/* Góc gấp giấy (vintage dog-ear folds) */}
-          <div
-            className="pointer-events-none absolute top-0 right-0 h-4 w-4 rounded-bl-md border-l border-b border-[#decaba] bg-[#ede0d0] shadow-sm"
-            aria-hidden="true"
-          />
-          <div
-            className="pointer-events-none absolute bottom-0 left-0 h-4 w-4 rounded-tr-md border-r border-t border-[#decaba] bg-[#ede0d0] shadow-sm"
-            aria-hidden="true"
-          />
-
-          {/* Header Title: Presets */}
-          <div className="text-center mb-3">
-            <h3 className="text-lg font-bold text-[#45362e] tracking-tight">Presets</h3>
-            <div className="w-full h-[1px] bg-[#decaba] mt-2" />
-          </div>
-
-          <div
-            className="overflow-y-auto pr-1 space-y-3"
-            style={{
-              maxHeight: 'calc(100vh - 250px)',
-              scrollbarWidth: 'thin',
-              scrollbarColor: '#d7c4b1 transparent',
-            }}
-          >
-            {/* Action: + Save To-Do-List as Preset */}
-            <button
-              type="button"
-              onClick={handleSaveAsPreset}
-              className="w-full flex items-center justify-start gap-2 text-xs font-semibold text-[#765b49] hover:text-[#45362e] py-1.5 px-2 rounded-lg hover:bg-[#ede0d0]/60 transition"
-            >
-              <Plus size={15} />
-              <span>Save To-Do-List as Preset</span>
-            </button>            
-
-            {/* Custom Presets đã lưu */}
-            {customPresets.length > 0 && (
-              <div className="space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#967d6c]">
-                  Bộ Preset của bạn
-                </span>
-                <div className="space-y-1">
-                  {customPresets.map((preset) => (
-                    <div
-                      key={preset.id}
-                      className="flex items-center justify-between gap-2 p-2 rounded-xl bg-[#f2e7d8]/60 hover:bg-[#ede0d0] border border-[#e4d3c2] text-xs transition"
-                    >
-                      <span className="font-semibold text-[#45362e]">{preset.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => handleApplyPreset(preset)}
-                        className="text-[11px] font-bold text-orange-600 hover:text-orange-700 hover:underline"
-                      >
-                        Áp dụng
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* PHẦN GỢI Ý ÔN TẬP TỪ STUDY PLANNER 7 NGÀY */}
-            <div className="pt-2 border-t border-[#decaba]/80">
-              <div className="flex items-center gap-1.5 mb-2.5">
-                <Sparkles size={14} className="text-orange-500 shrink-0" />
-                <span className="text-xs font-bold uppercase tracking-wider text-[#765b49]">
-                  Gợi ý ôn tập từ Study Planner 7 ngày
-                </span>
-              </div>
-
-              {loadingSuggestions ? (
-                <div className="py-4 text-center text-xs text-[#8c7463]">
-                  Đang tải gợi ý từ Study Plan...
-                </div>
-              ) : suggestions.length === 0 ? (
-                <div className="py-4 px-3 text-center text-xs text-[#8c7463] bg-[#ede0d0]/40 rounded-xl border border-[#decaba] leading-relaxed">
-                  Chưa có gợi ý từ Study Plan 7 ngày. Bạn có thể vào mục <b>Study Planner</b> để tạo lộ trình học tập!
-                </div>
-              ) : (
-                <div className="space-y-2">
-                  {suggestions.map((item) => {
-                    const alreadyAdded = Boolean(item.todoId);
-
-                    return (
-                      <div
-                        key={item.planDayId}
-                        className="p-2.5 rounded-xl bg-[#f3e9db] hover:bg-[#ede0d0] border border-[#e4d3c2] transition shadow-xs"
-                      >
-                        <div className="flex items-center justify-between gap-1 mb-1">
-                          <span className="text-[11px] font-extrabold px-1.5 py-0.5 rounded bg-[#ebded0] text-[#5c4636]">
-                            Ngày {item.day}
-                          </span>
-                          <span className="text-[11px] text-[#765b49]">
-                            {item.durationMinutes || 25} phút
-                          </span>
-                        </div>
-
-                        <p className="text-xs font-bold text-[#45362e] truncate">
-                          {item.subject?.code ? `[${item.subject.code}] ` : ''}
-                          {item.subject?.name || 'Môn học'}
-                        </p>
-                        <p className="text-[11px] text-[#765b49] truncate mt-0.5">
-                          {item.topic?.name || item.reason || 'Kế hoạch ôn tập trọng tâm'}
-                        </p>
-
-                        <div className="mt-2 flex items-center justify-between pt-1 border-t border-[#decaba]/60">
-                          <span className="text-[10px] text-[#967d6c]">
-                            {item.activity === 'review'
-                              ? 'Ôn tập lý thuyết'
-                              : item.activity === 'practice'
-                                ? 'Luyện tập giải đề'
-                                : 'Khảo sát năng lực'}
-                          </span>
-
-                          {alreadyAdded ? (
-                            <span className="text-[11px] font-bold text-teal-700 flex items-center gap-1">
-                              <BookmarkCheck size={13} />
-                              Đã có trong To-Do
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleAddFromPlan(item.planDayId)}
-                              className="text-[11px] font-bold bg-[#eb5e34] hover:bg-[#d9532b] text-white px-2.5 py-0.5 rounded-lg shadow-xs transition active:scale-95"
-                            >
-                              + Thêm vào To-Do
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Nút Close tròn màu cam ở đáy */}
-          <div className="pt-3.5 mt-2 flex justify-center border-t border-[#decaba]">
-            <button
-              type="button"
-              onClick={() => setShowPresets(false)}
-              className="
-                px-9 py-2 rounded-full
-                bg-[#eb5e34] hover:bg-[#d9532b]
-                text-white text-xs font-bold tracking-wide
-                shadow-md transition active:scale-95
-              "
-            >
-              Close
-            </button>
-          </div>
-        </div>
+        <FocusPresetsPanel
+          suggestions={suggestions}
+          loadingSuggestions={loadingSuggestions}
+          todos={todos}
+          hasActiveSession={hasActiveSession}
+          customPresets={customPresets}
+          onSavePreset={handleSaveAsPreset}
+          onApplyPreset={handleApplyPreset}
+          onDeletePreset={handleDeletePreset}
+          onAddFromPlan={handleAddFromPlan}
+          onBulkAddFromPlan={handleBulkAddFromPlan}
+          onStartFromPlan={handleStartFromSuggestion}
+          onAddResourceTodo={handleAddResourceTodo}
+          onRefreshSuggestions={loadSuggestions}
+          onClose={() => setShowPresets(false)}
+        />
       )}
         </>
       )}

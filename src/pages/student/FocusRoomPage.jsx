@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { useFocusSession } from '../../hooks/useFocusSession';
 import { useFocusPreferences } from '../../hooks/useFocusPreferences';
+import FocusService from '../../services/focus.service';
 import { AmbientMixer } from '../../helper/focusAudio';
 import FocusScene from '../../components/focus/FocusScene';
 import PomodoroTimer from '../../components/focus/PomodoroTimer';
@@ -78,6 +79,7 @@ export default function FocusRoomPage() {
   const [drawer, setDrawer] = useState(null); // 'mixer' | 'stats' | null
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [linkedTodoId, setLinkedTodoId] = useState(initialTodoId || null);
+  const [todayFocusSeconds, setTodayFocusSeconds] = useState(null);
 
   // Cấu hình New Session Modal (Pomodoro | Stopwatch)
   const [showNewSessionModal, setShowNewSessionModal] = useState(false);
@@ -140,6 +142,34 @@ export default function FocusRoomPage() {
       mixerRef.current?.dispose();
     };
   }, []);
+
+  // Tải nhanh tổng thời gian học hôm nay để hiện badge trên nút Thống kê ở Bottom Dock
+  useEffect(() => {
+    let cancelled = false;
+    FocusService.getOverview({ timeframe: 'today' })
+      .then((res) => {
+        if (!cancelled) {
+          setTodayFocusSeconds(res?.data?.today?.focusSeconds ?? 0);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionApi.lastEnded?.id]);
+
+  // Nhấn phím Esc để đóng nhanh drawer Thống kê / Mixer / Playlist
+  useEffect(() => {
+    if (!drawer && !showPlaylistDock) return undefined;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setDrawer(null);
+        setShowPlaylistDock(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [drawer, showPlaylistDock]);
 
   // Nếu session có todoId, đồng bộ lại linkedTodoId
   useEffect(() => {
@@ -382,6 +412,40 @@ export default function FocusRoomPage() {
     }
   }, [sessionApi.session, sessionApi.linkTodo]);
 
+  // 1 chạm bắt đầu phiên Focus trực tiếp từ 1 Todo, gợi ý "EduX Hôm nay", hoặc Trợ lý AI
+  const handleQuickStartTodo = useCallback(
+    ({ todoId, goalTitle, focusMinutes, timerMode = 'pomodoro' }) => {
+      unlockAudio();
+      if (todoId) setLinkedTodoId(todoId);
+      const nextGoal = goalTitle || 'Focus';
+      setActiveSessionConfig({ mode: timerMode, goalTitle: nextGoal });
+      sessionApi.start({
+        timerMode,
+        todoId: todoId || undefined,
+        focusMinutes: focusMinutes || prefs?.focusMinutes || 25,
+        shortBreakMinutes: prefs?.shortBreakMinutes || 5,
+        longBreakMinutes: prefs?.longBreakMinutes || 15,
+        longBreakEvery: prefs?.longBreakEvery || 4,
+        note: nextGoal,
+      });
+    },
+    [unlockAudio, sessionApi.start, prefs]
+  );
+
+  const handleStartSuggestedSession = useCallback(
+    (suggested) => {
+      setDrawer(null);
+      if (sessionApi.session) return;
+      handleQuickStartTodo({
+        todoId: suggested?.todoId || null,
+        goalTitle: suggested?.title || 'Focus',
+        focusMinutes: suggested?.focusMinutes || prefs?.focusMinutes || 25,
+        timerMode: suggested?.mode || 'pomodoro',
+      });
+    },
+    [sessionApi.session, handleQuickStartTodo, prefs]
+  );
+
   const toggleFullscreen = () => {
     if (!document.fullscreenElement) {
       document.documentElement.requestFullscreen().catch(() => { });
@@ -393,18 +457,20 @@ export default function FocusRoomPage() {
   };
 
   const handleConfirmNewSession = (config) => {
+    const targetTodoId = config.todoId !== undefined ? config.todoId : linkedTodoId;
+    setLinkedTodoId(targetTodoId || null);
     setActiveSessionConfig(config);
     unlockAudio();
     sessionApi.start({
       timerMode: config.mode || 'pomodoro',
-      todoId: linkedTodoId || undefined,
+      todoId: targetTodoId || undefined,
       focusMinutes: config.focusMinutes,
       shortBreakMinutes: config.shortBreakMinutes,
       longBreakMinutes: config.longBreakMinutes,
       longBreakEvery: config.longBreakEvery,
       note: config.goalTitle,
     });
-    if (config.autoStartNext !== undefined && prefs) {
+    if (config.autoStartNext !== undefined && prefs && config.autoStartNext !== prefs.autoStartNext) {
       updatePrefs({ autoStartNext: config.autoStartNext });
     }
   };
@@ -442,16 +508,6 @@ export default function FocusRoomPage() {
             >
               <ArrowLeft size={14} />
               <span>Thoát</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setDrawer(drawer === 'stats' ? null : 'stats')}
-              className={`flex items-center gap-1.5 rounded-xl backdrop-blur-md px-2.5 py-1.5 text-xs font-bold text-white border transition ${drawer === 'stats' ? 'bg-orange-500 border-orange-400' : 'bg-black/40 hover:bg-black/60 border-white/10'
-                }`}
-              title="Thống kê học tập"
-            >
-              <BarChart2 size={14} />
             </button>
 
             <button
@@ -515,7 +571,9 @@ export default function FocusRoomPage() {
         <div className="pointer-events-auto">
           <FocusTodoListWidget
             activeTodoId={linkedTodoId}
+            hasActiveSession={Boolean(sessionApi.session)}
             onSelectTodo={handleTodoChange}
+            onQuickStartTodo={handleQuickStartTodo}
             onSessionTodoChange={setLinkedTodoId}
           />
         </div>
@@ -766,6 +824,38 @@ export default function FocusRoomPage() {
             <CloudRainIcon className="w-7 h-7" />
           </button>
         </div>
+
+        {/* Nút Thống kê nổi bật trên Bottom Dock kèm số phút học hôm nay */}
+        <button
+          type="button"
+          onClick={() => {
+            unlockAudio();
+            setDrawer(drawer === 'stats' ? null : 'stats');
+            if (showPlaylistDock) setShowPlaylistDock(false);
+          }}
+          title="Thống kê Focus Room"
+          className={`h-[54px] px-3.5 sm:px-4 rounded-2xl flex items-center gap-2.5 border backdrop-blur-xl transition-all cursor-pointer ${
+            drawer === 'stats'
+              ? 'bg-orange-500/85 border-orange-300/80 text-white shadow-lg scale-105'
+              : 'bg-[#21182e]/70 hover:bg-[#2c203d]/85 border-orange-400/35 hover:border-orange-300/60 text-white shadow-md'
+          }`}
+        >
+          <div className={`flex h-8 w-8 items-center justify-center rounded-xl shrink-0 ${
+            drawer === 'stats' ? 'bg-white/20 text-white' : 'bg-orange-500/20 text-orange-300'
+          }`}>
+            <BarChart2 size={18} />
+          </div>
+          <div className="hidden sm:flex flex-col items-start leading-tight text-left">
+            <span className="text-xs font-bold tracking-wide text-white">Thống kê</span>
+            <span className={`text-[10px] font-medium tabular-nums ${
+              drawer === 'stats' ? 'text-white/90' : 'text-orange-200/85'
+            }`}>
+              {todayFocusSeconds > 0
+                ? `${Math.max(1, Math.floor(todayFocusSeconds / 60))}p hôm nay`
+                : 'Xem báo cáo'}
+            </span>
+          </div>
+        </button>
       </footer>
 
       {/* ── Bảng cài đặt Sound & Background: Hiển thị bên cạnh To-Do-List ── */}
@@ -784,14 +874,24 @@ export default function FocusRoomPage() {
         </div>
       )}
 
-      {/* ── Drawer Thống kê (trượt từ mép phải khi mở: responsive rộng rãi Lofi) ── */}
+      {/* ── Drawer Thống kê (trượt từ mép phải + backdrop click ngoài để đóng) ── */}
       {drawer === 'stats' && (
-        <aside className="absolute inset-y-0 right-0 z-50 flex w-full sm:max-w-xl md:max-w-2xl lg:max-w-3xl flex-col bg-[#161022]/95 p-5 sm:p-7 backdrop-blur-2xl border-l border-white/15 shadow-2xl animate-fade-in text-white overflow-y-auto">
-          <FocusStatsPanel
-            refreshKey={sessionApi.lastEnded?.id}
-            onClose={() => setDrawer(null)}
+        <>
+          <div
+            onClick={() => setDrawer(null)}
+            className="absolute inset-0 z-40 bg-black/35 backdrop-blur-[2px] animate-fade-in"
+            aria-hidden="true"
           />
-        </aside>
+          <aside className="absolute inset-y-0 right-0 z-50 flex w-full sm:max-w-2xl lg:max-w-4xl flex-col bg-[#161022]/95 p-4 sm:p-5 backdrop-blur-2xl border-l border-white/15 shadow-2xl animate-fade-in text-white overflow-y-auto">
+            <FocusStatsPanel
+              refreshKey={sessionApi.lastEnded?.id}
+              hasActiveSession={Boolean(sessionApi.session)}
+              onStartSuggestedSession={handleStartSuggestedSession}
+              onTodayUpdate={setTodayFocusSeconds}
+              onClose={() => setDrawer(null)}
+            />
+          </aside>
+        </>
       )}
 
       {/* ── Modal Cấu hình phiên học mới (New Session Modal: Pomodoro | Stopwatch) ── */}
@@ -800,6 +900,7 @@ export default function FocusRoomPage() {
         onClose={() => setShowNewSessionModal(false)}
         onConfirm={handleConfirmNewSession}
         idleConfig={prefs}
+        selectedTodoId={linkedTodoId}
         currentTodoTitle={activeSessionConfig.goalTitle}
         onPlayChime={() => mixerRef.current?.chime()}
       />

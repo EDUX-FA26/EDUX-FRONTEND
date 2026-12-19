@@ -61,6 +61,9 @@ export function useFocusSession({ onPhaseChange } = {}) {
   const phaseRef = useRef({ id: null, seq: null });
   const onPhaseChangeRef = useRef(onPhaseChange);
   const baseTitleRef = useRef(typeof document === 'undefined' ? '' : document.title);
+  const mutationQueueRef = useRef(Promise.resolve());
+  const mutationSeqRef = useRef(0);
+  const inFlightMutationsRef = useRef(0);
 
   useEffect(() => {
     onPhaseChangeRef.current = onPhaseChange;
@@ -95,7 +98,9 @@ export function useFocusSession({ onPhaseChange } = {}) {
 
   /** Lấy lại phiên hiện tại từ server (đã được server chốt theo thời gian thực). */
   const sync = useCallback(async () => {
-    if (syncingRef.current) return null;
+    if (syncingRef.current || sessionRef.current?._optimistic || inFlightMutationsRef.current > 0) {
+      return null;
+    }
     syncingRef.current = true;
     const t0 = Date.now();
     try {
@@ -203,6 +208,8 @@ export function useFocusSession({ onPhaseChange } = {}) {
       setBusy(true);
       setError(null);
       try {
+        // Đợi các thao tác optimistic (pause/resume/adjust) đang chạy xong trước
+        await mutationQueueRef.current.catch(() => {});
         const t0 = Date.now();
         const res = await withRetry(fn);
         apply(res.data, t0, Date.now());
@@ -219,6 +226,53 @@ export function useFocusSession({ onPhaseChange } = {}) {
     [apply]
   );
 
+  // Thực thi thao tác nhẹ (pause/resume/adjust) kiểu Optimistic UI:
+  // cập nhật giao diện ngay lập tức (0ms), xếp hàng tuần tự lên server để bấm nhanh liên tiếp không bị giật/lệch.
+  const runOptimistic = useCallback(
+    (buildOptimistic, fn) => {
+      const current = sessionRef.current;
+      if (!current || current._optimistic || busyRef.current) return Promise.resolve(null);
+
+      const nextOptimistic = buildOptimistic(current);
+      if (!nextOptimistic || nextOptimistic === current) return Promise.resolve(null);
+
+      const seq = ++mutationSeqRef.current;
+      inFlightMutationsRef.current += 1;
+      setError(null);
+      sessionRef.current = nextOptimistic;
+      setSession(nextOptimistic);
+
+      const task = mutationQueueRef.current
+        .catch(() => {})
+        .then(async () => {
+          const t0 = Date.now();
+          let shouldResync = false;
+          try {
+            const res = await withRetry(fn);
+            // Chỉ ghi đè state khi đây là thao tác mới nhất trong hàng đợi
+            if (seq === mutationSeqRef.current) {
+              apply(res.data, t0, Date.now());
+            }
+            return res.data;
+          } catch (err) {
+            setError(getFocusErrorMessage(err));
+            shouldResync = seq === mutationSeqRef.current;
+            return null;
+          } finally {
+            inFlightMutationsRef.current = Math.max(0, inFlightMutationsRef.current - 1);
+            if (shouldResync) {
+              // Lấy lại trạng thái thật từ server để rollback chuẩn xác
+              sync();
+            }
+          }
+        });
+
+      mutationQueueRef.current = task;
+      return task;
+    },
+    [apply, sync]
+  );
+
   // Khi thao tác xung đột trạng thái (vd. phiên đã kết thúc ở tab khác) → lấy lại sự thật từ server
   const resyncOnConflict = useCallback(
     (err) => {
@@ -232,23 +286,159 @@ export function useFocusSession({ onPhaseChange } = {}) {
   );
 
   const start = useCallback(
-    (payload = {}) =>
-      run(() => FocusService.startSession(payload), {
+    (payload = {}) => {
+      if (busyRef.current) return Promise.resolve(null);
+
+      // Optimistic UI: hiển thị và chạy đồng hồ ngay lập tức (0ms),
+      // sau đó đồng bộ mượt mà với dữ liệu chính thức từ server.
+      const prevSession = sessionRef.current;
+      const isStopwatch = (payload.timerMode || 'pomodoro') === 'stopwatch';
+      const focusMinutes = payload.focusMinutes ?? 25;
+      const shortBreakMinutes = payload.shortBreakMinutes ?? 5;
+      const longBreakMinutes = payload.longBreakMinutes ?? 15;
+      const longBreakEvery = payload.longBreakEvery ?? 4;
+      const durationMs = isStopwatch ? 0 : focusMinutes * 60_000;
+      const estimatedServerNowMs = Date.now() + offsetRef.current;
+      const nowIso = new Date(estimatedServerNowMs).toISOString();
+
+      const optimistic = {
+        id: `optimistic-${Date.now()}`,
+        timerMode: isStopwatch ? 'stopwatch' : 'pomodoro',
+        status: 'IN_PROGRESS',
+        phase: 'FOCUS',
+        phaseSeq: 1,
+        todoId: payload.todoId || null,
+        config: { focusMinutes, shortBreakMinutes, longBreakMinutes, longBreakEvery },
+        phaseDurationMs: durationMs,
+        phaseElapsedMs: 0,
+        phaseRemainingMs: durationMs,
+        resumedAt: nowIso,
+        completedPomodoros: 0,
+        pomodoroProgress: { current: 0, cycleLength: longBreakEvery },
+        focusSeconds: 0,
+        note: payload.note || '',
+        startedAt: nowIso,
+        endedAt: null,
+        serverNow: nowIso,
+        _optimistic: true,
+      };
+
+      sessionRef.current = optimistic;
+      setLastEnded(null);
+      setSession(optimistic);
+
+      return run(() => FocusService.startSession(payload), {
         onError: (err) => {
           // Đã có phiên hoạt động (kể cả retry sau khi rớt mạng) → nhận lại phiên đó
           if (err?.response?.data?.message === 'ACTIVE_SESSION_EXISTS' && err.response.data.data) {
             apply(err.response.data.data);
             return true;
           }
+          // Rollback nếu tạo phiên thất bại
+          sessionRef.current = prevSession;
+          setSession(prevSession);
           return false;
         },
-      }),
+      });
+    },
     [run, apply]
   );
 
-  const id = session?.id;
-  const pause = useCallback(() => id && run(() => FocusService.pauseSession(id), { onError: resyncOnConflict }), [id, run, resyncOnConflict]);
-  const resume = useCallback(() => id && run(() => FocusService.resumeSession(id), { onError: resyncOnConflict }), [id, run, resyncOnConflict]);
+  const id = session && !session._optimistic ? session.id : null;
+
+  const pause = useCallback(() => {
+    if (!id) return null;
+    return runOptimistic(
+      (s) => {
+        if (s.status !== 'IN_PROGRESS') return s;
+        const serverNowMs = Date.now() + offsetRef.current;
+        const isStopwatch = s.timerMode === 'stopwatch';
+        const elapsed = computeElapsed(s);
+        const cappedElapsed = isStopwatch ? elapsed : Math.min(elapsed, s.phaseDurationMs || 0);
+        const remaining = isStopwatch ? 0 : Math.max(0, (s.phaseDurationMs || 0) - cappedElapsed);
+        return {
+          ...s,
+          status: 'PAUSED',
+          resumedAt: null,
+          phaseElapsedMs: cappedElapsed,
+          phaseRemainingMs: remaining,
+          serverNow: new Date(serverNowMs).toISOString(),
+        };
+      },
+      () => FocusService.pauseSession(id)
+    );
+  }, [id, runOptimistic]);
+
+  const resume = useCallback(() => {
+    if (!id) return null;
+    return runOptimistic(
+      (s) => {
+        if (s.status !== 'PAUSED') return s;
+        const nowIso = new Date(Date.now() + offsetRef.current).toISOString();
+        return {
+          ...s,
+          status: 'IN_PROGRESS',
+          resumedAt: nowIso,
+          serverNow: nowIso,
+        };
+      },
+      () => FocusService.resumeSession(id)
+    );
+  }, [id, runOptimistic]);
+
+  const adjust = useCallback(
+    (deltaMinutes) => {
+      if (!id) return null;
+      const delta = Number(deltaMinutes);
+      if (!Number.isFinite(delta)) return null;
+      return runOptimistic(
+        (s) => {
+          const nowIso = new Date(Date.now() + offsetRef.current).toISOString();
+          const currentElapsed = computeElapsed(s);
+
+          if (s.timerMode === 'stopwatch') {
+            const nextElapsed = Math.max(0, currentElapsed + delta * 60_000);
+            return {
+              ...s,
+              phaseElapsedMs: nextElapsed,
+              resumedAt: s.status === 'IN_PROGRESS' ? nowIso : null,
+              serverNow: nowIso,
+            };
+          }
+
+          const cfg = { ...(s.config || {}) };
+          let nextMinutes;
+          if (s.phase === 'FOCUS') {
+            nextMinutes = Math.max(1, Math.min(180, Number(cfg.focusMinutes || 25) + delta));
+            cfg.focusMinutes = nextMinutes;
+          } else if (s.phase === 'SHORT_BREAK') {
+            nextMinutes = Math.max(1, Math.min(60, Number(cfg.shortBreakMinutes || 5) + delta));
+            cfg.shortBreakMinutes = nextMinutes;
+          } else {
+            nextMinutes = Math.max(1, Math.min(120, Number(cfg.longBreakMinutes || 15) + delta));
+            cfg.longBreakMinutes = nextMinutes;
+          }
+
+          const nextDurationMs = nextMinutes * 60_000;
+          const cappedElapsed = Math.min(currentElapsed, nextDurationMs);
+          const nextRemaining = Math.max(0, nextDurationMs - cappedElapsed);
+
+          return {
+            ...s,
+            config: cfg,
+            phaseDurationMs: nextDurationMs,
+            phaseElapsedMs: cappedElapsed,
+            phaseRemainingMs: nextRemaining,
+            resumedAt: s.status === 'IN_PROGRESS' ? nowIso : null,
+            serverNow: nowIso,
+          };
+        },
+        () => FocusService.adjustSession(id, delta)
+      );
+    },
+    [id, runOptimistic]
+  );
+
   const finish = useCallback(
     (note) => id && run(() => FocusService.finishSession(id, note ? { note } : {}), { onError: resyncOnConflict }),
     [id, run, resyncOnConflict]
@@ -263,10 +453,6 @@ export function useFocusSession({ onPhaseChange } = {}) {
   );
   const linkTodo = useCallback(
     (todoId) => id && run(() => FocusService.patchSession(id, { todoId: todoId || null }), { onError: resyncOnConflict }),
-    [id, run, resyncOnConflict]
-  );
-  const adjust = useCallback(
-    (deltaMinutes) => id && run(() => FocusService.adjustSession(id, deltaMinutes), { onError: resyncOnConflict }),
     [id, run, resyncOnConflict]
   );
 

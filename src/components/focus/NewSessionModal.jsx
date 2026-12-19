@@ -4,6 +4,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react';
+import TodoService from '../../services/todo.service';
 
 /**
  * Modal New Session đồng bộ bố cục và phong cách thiết kế của bảng Sound.
@@ -17,14 +18,17 @@ export default function NewSessionModal({
   onClose,
   onConfirm,
   idleConfig,
+  selectedTodoId = null,
   currentTodoTitle,
   onPlayChime,
 }) {
-  if (!isOpen) return null;
-
   // 2 Chế độ: 'pomodoro' | 'stopwatch'
   const [timerMode, setTimerMode] = useState('pomodoro');
   const [focusGoal, setFocusGoal] = useState(currentTodoTitle || 'Focus');
+
+  // Chọn nhiệm vụ (To-Do) gắn với phiên học
+  const [openTodos, setOpenTodos] = useState([]);
+  const [chosenTodoId, setChosenTodoId] = useState(selectedTodoId || '');
 
   // Cấu hình Pomodoro
   const [focusTime, setFocusTime] = useState(idleConfig?.focusMinutes || 25);
@@ -37,6 +41,40 @@ export default function NewSessionModal({
   const containerRef = useRef(null);
   const [scale, setScale] = useState(1);
 
+  // Tải danh sách Todo đang mở mỗi khi mở Modal & đồng bộ state mặc định
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+
+    setChosenTodoId(selectedTodoId || '');
+    setFocusGoal(currentTodoTitle || 'Focus');
+    if (idleConfig) {
+      setFocusTime(idleConfig.focusMinutes || 25);
+      setShortBreak(idleConfig.shortBreakMinutes || 5);
+      setLongBreak(idleConfig.longBreakMinutes || 15);
+      setLongBreakEvery(idleConfig.longBreakEvery || 4);
+      setAutoStart(Boolean(idleConfig.autoStartNext));
+    }
+
+    TodoService.list({ status: 'TODO,IN_PROGRESS', limit: 30 })
+      .then((res) => {
+        if (cancelled) return;
+        const items = res?.data?.items || [];
+        setOpenTodos(items);
+        if (selectedTodoId) {
+          const matched = items.find((t) => t.id === selectedTodoId);
+          if (matched && (!currentTodoTitle || currentTodoTitle === 'Focus')) {
+            setFocusGoal(matched.topic?.name || matched.title);
+          }
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, selectedTodoId, currentTodoTitle, idleConfig]);
+
   useEffect(() => {
     if (!isOpen) return;
 
@@ -45,8 +83,8 @@ export default function NewSessionModal({
       const vh = container ? container.clientHeight : window.innerHeight;
       const vw = container ? container.clientWidth : window.innerWidth;
 
-      // Chiều cao thiết kế chuẩn gọn gàng của NewSessionModal là ~425px, chiều rộng ~420px
-      const targetHeight = 425;
+      // Chiều cao thiết kế chuẩn gọn gàng của NewSessionModal (~475px), chiều rộng ~420px
+      const targetHeight = 475;
       const targetWidth = 420;
 
       // Chừa đệm an toàn 24px để modal luôn lọt thỏm đẹp mắt
@@ -80,15 +118,29 @@ export default function NewSessionModal({
     };
   }, [isOpen]);
 
+  if (!isOpen) return null;
+
   // Tooltip mô tả chế độ (theo nguyên bản Virtual Cottage)
   const MODE_DESCRIPTIONS = {
     pomodoro: 'Helps boost focus by breaking work into intervals, typically 25 minutes of focused work followed by 5-minute break',
     stopwatch: 'Counts up until stopped, great for tracking how long a task takes',
   };
 
+  const handleSelectTodo = (e) => {
+    const nextId = e.target.value;
+    setChosenTodoId(nextId);
+    if (nextId) {
+      const picked = openTodos.find((t) => t.id === nextId);
+      if (picked) {
+        setFocusGoal(picked.topic?.name || picked.title);
+      }
+    }
+  };
+
   const handleConfirm = () => {
     onConfirm({
       mode: timerMode,
+      todoId: chosenTodoId || null,
       goalTitle: focusGoal.trim() || 'Focus',
       focusMinutes: Number(focusTime),
       shortBreakMinutes: Number(shortBreak),
@@ -163,16 +215,33 @@ export default function NewSessionModal({
           </div>
         </div>
 
-        {/* ── SECTION 1: FOCUS GOAL ── */}
-        <section className="mb-2.5">
-          <div className="mb-1 flex items-center justify-between">
+        {/* ── SECTION 1: FOCUS GOAL & LINKED TO-DO ── */}
+        <section className="mb-2.5 space-y-1.5">
+          <div className="flex items-center justify-between">
             <h4 className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#8a705d]">
               Focus Goal
             </h4>
             <span className="text-[11px] text-[#ad9886]">
-              Target task
+              {chosenTodoId ? 'Đã gắn To-Do' : 'Target task'}
             </span>
           </div>
+
+          {/* Dropdown chọn nhiệm vụ To-Do để tự ghi nhận thống kê gắn phiên */}
+          <select
+            value={chosenTodoId}
+            onChange={handleSelectTodo}
+            aria-label="Gắn nhiệm vụ To-Do"
+            className="w-full h-9 px-3 rounded-xl bg-[#ede0d0] hover:bg-[#e5d6c4] border border-[#decaba] text-[#45362e] font-semibold text-xs outline-none transition focus:border-[#74b9be] focus:ring-2 focus:ring-[#74b9be]/30 cursor-pointer"
+          >
+            <option value="">— Không gắn nhiệm vụ To-Do —</option>
+            {openTodos.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.priority === 'HIGH' ? '🔥 ' : ''}
+                {t.subject?.code ? `[${t.subject.code}] ` : ''}
+                {t.title}
+              </option>
+            ))}
+          </select>
 
           <div>
             <input
@@ -180,7 +249,7 @@ export default function NewSessionModal({
               value={focusGoal}
               onChange={(e) => setFocusGoal(e.target.value)}
               placeholder="What do you want to focus on today?"
-              className="w-full text-center h-10 px-3.5 rounded-2xl bg-[#ede0d0] hover:bg-[#e5d6c4] focus:bg-white border border-[#decaba] text-[#45362e] font-semibold text-sm outline-none transition focus:border-[#74b9be] focus:ring-2 focus:ring-[#74b9be]/30 placeholder:text-[#998372] shadow-2xs"
+              className="w-full text-center h-9.5 px-3.5 rounded-2xl bg-[#ede0d0] hover:bg-[#e5d6c4] focus:bg-white border border-[#decaba] text-[#45362e] font-semibold text-sm outline-none transition focus:border-[#74b9be] focus:ring-2 focus:ring-[#74b9be]/30 placeholder:text-[#998372] shadow-2xs"
             />
           </div>
         </section>
